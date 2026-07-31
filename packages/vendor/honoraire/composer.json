@@ -1,0 +1,21 @@
+{
+    "name": "vendor/honoraire",
+    "description": "Module de gestion des honoraires cliniques (referentiels, taux, postes)",
+    "type": "library",
+    "autoload": {
+      "psr-4": {
+        "Vendor\\Honoraire\\": "src/"
+      }
+    },
+    "require": {
+      "php": "^8.0",
+      "illuminate/support": "^10.0"
+    },
+    "extra": {
+      "laravel": {
+        "providers": [
+          "Vendor\\Honoraire\\HonoraireServiceProvider"
+        ]
+      }
+    }
+  }
