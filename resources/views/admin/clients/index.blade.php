@@ -247,6 +247,87 @@ $(document).ready(function () {
                 Swal.fire('Erreur', (xhr.responseJSON || {}).message || 'Une erreur est survenue.', 'error');
             });
     });
+
+    // ---- Modification du mot de passe d'un client -------------------------
+
+    const passwordUrl = "{{ route('admin.clients.password', ['id' => '__ID__']) }}";
+
+    function clearPasswordErrors() {
+        $('#passwordForm .is-invalid').removeClass('is-invalid');
+        $('#passwordForm .invalid-feedback').text('');
+    }
+
+    $('.password-client').on('click', function () {
+        clearPasswordErrors();
+        $('#passwordForm')[0].reset();
+
+        $('#password_client_id').val($(this).data('id'));
+        $('#password_client_name').text($(this).data('name'));
+        $('#password_client_email').text($(this).data('email'));
+
+        new bootstrap.Modal('#passwordModal').show();
+    });
+
+    $('#passwordForm').on('submit', function (e) {
+        e.preventDefault();
+        clearPasswordErrors();
+
+        const id = $('#password_client_id').val();
+
+        $('#password-submit').prop('disabled', true);
+        $('#password-spinner').removeClass('d-none');
+
+        $.ajax({
+            url: passwordUrl.replace('__ID__', id),
+            type: 'POST',
+            data: {
+                password: $('#new_password').val(),
+                password_confirmation: $('#new_password_confirmation').val()
+            },
+            success: function (response) {
+                bootstrap.Modal.getInstance(document.getElementById('passwordModal')).hide();
+
+                $('#result_email').text(response.data.email);
+                $('#result_password').text(response.data.password);
+                new bootstrap.Modal('#passwordResultModal').show();
+            },
+            error: function (xhr) {
+                const response = xhr.responseJSON || {};
+
+                if (xhr.status === 422 && response.errors) {
+                    Object.keys(response.errors).forEach(function (field) {
+                        $('[name="' + field + '"]').addClass('is-invalid');
+                        $('#' + field + '-error').text(response.errors[field][0]);
+                    });
+                    return;
+                }
+
+                Swal.fire('Erreur', response.message || 'Une erreur est survenue.', 'error');
+            },
+            complete: function () {
+                $('#password-submit').prop('disabled', false);
+                $('#password-spinner').addClass('d-none');
+            }
+        });
+    });
+
+    $('#copy-password').on('click', function () {
+        const value = $('#result_password').text();
+        const done = () => Swal.fire({
+            toast: true, position: 'top-end', icon: 'success', title: 'Mot de passe copié',
+            showConfirmButton: false, timer: 1500
+        });
+
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(value).then(done);
+        } else {
+            // Repli pour les navigateurs sans API presse-papiers (ou hors HTTPS).
+            const tmp = $('<textarea>').val(value).appendTo('body').select();
+            document.execCommand('copy');
+            tmp.remove();
+            done();
+        }
+    });
 });
 </script>
 @endsection
