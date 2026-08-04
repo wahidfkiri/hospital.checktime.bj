@@ -24,6 +24,7 @@ use App\Http\Controllers\ScheduleAssignmentController;
 use App\Http\Controllers\EmployeeScheduleController;
 use App\Http\Controllers\EmployeePermissionController;
 use App\Http\Controllers\CustomReportController;
+use App\Http\Controllers\MailtrapController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SignataireController;
 use App\Http\Controllers\BiometricController;
@@ -70,8 +71,17 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware('guest');
 });
 
+/*
+ * La déconnexion ne demande qu'une session ouverte : ni rôle, ni client actif.
+ * Placée dans le groupe métier, elle était inaccessible au super-admin n'ayant
+ * pas encore choisi de client (renvoyé vers la sélection par `client.active`)
+ * comme au personnel, absent de `role:super-admin|client`.
+ */
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware(['web', 'auth'])
+    ->name('logout');
+
 Route::middleware(['auth','web', 'role:super-admin|client','client.active'])->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/dashboard/stats', [DashboardController::class, 'getStatsJson'])->name('super-admin.stats');
     Route::get('/client/{client}/details', [DashboardController::class, 'getClientDetails'])->name('client.details');
@@ -207,6 +217,10 @@ Route::prefix('reports')->name('reports.')->group(function () {
 Route::prefix('settings')->group(function () {
     Route::get('/', [SettingsController::class, 'index'])->name('settings.index');
     Route::post('/update', [SettingsController::class, 'update'])->name('settings.update');
+
+    // Diagnostic et essai de l'envoi par l'API Mailtrap.
+    Route::get('/mailtrap/status', [MailtrapController::class, 'status'])->name('settings.mailtrap.status');
+    Route::post('/mailtrap/test', [MailtrapController::class, 'sendTest'])->name('settings.mailtrap.test');
     Route::post('/test-rh', [SettingsController::class, 'testRhEmail'])->name('settings.test.rh');
     Route::post('/test-employees', [SettingsController::class, 'testEmployeesEmail'])->name('settings.test.employees');
     Route::get('/status', [SettingsController::class, 'getStatus'])->name('settings.status');

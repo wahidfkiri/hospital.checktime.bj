@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Honoraire;
 
+use App\Jobs\SendHonorariumMail;
 use App\Mail\HonorariumMail;
 use App\Models\Client;
 use App\Models\EmailLog;
@@ -13,6 +14,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Socle commun aux envois automatiques du module Honoraires
@@ -24,6 +27,9 @@ use Illuminate\Support\Facades\Mail;
  */
 abstract class HonorariumMailCommand extends Command
 {
+    /** Répertoire des pièces jointes en attente d'envoi. */
+    public const ATTACHMENT_DIR = 'mail-attachments';
+
     protected int $sent = 0;
     protected int $skipped = 0;
     protected int $errors = 0;
@@ -88,7 +94,15 @@ abstract class HonorariumMailCommand extends Command
         }
 
         $this->newLine();
-        $this->info("Envoyés : {$this->sent} | Ignorés : {$this->skipped} | Erreurs : {$this->errors}");
+
+        // Les messages partent en file : la commande les met en attente, c'est
+        // le worker qui les remet à Mailtrap.
+        $verbe = $this->option('dry-run') ? 'Simulés' : 'Mis en file';
+        $this->info("{$verbe} : {$this->sent} | Ignorés : {$this->skipped} | Erreurs : {$this->errors}");
+
+        if ($this->sent > 0 && !$this->option('dry-run')) {
+            $this->line('  Traitement par le worker (php artisan queue:work), déjà planifié chaque minute.');
+        }
 
         return $this->errors > 0 ? self::FAILURE : self::SUCCESS;
     }
@@ -191,21 +205,56 @@ abstract class HonorariumMailCommand extends Command
         }
 
         try {
-            Mail::to($recipient)->send(new HonorariumMail($subject, $bodyView, $bodyData, $pdf, $pdfName));
+            // La pièce jointe passe par le disque : la charge utile du job
+            // reste légère, quel que soit le poids du document.
+            $attachmentPath = null;
 
-            EmailLog::create([
-                'client_id' => $client->id,
-                'receiver' => $recipient,
-                'subject' => $subject,
-                'sent_at' => now(),
-            ]);
+            if ($pdf !== null && $pdfName !== null) {
+                $attachmentPath = self::ATTACHMENT_DIR . '/' . Str::uuid() . '.pdf';
+                Storage::put($attachmentPath, $pdf);
+            }
 
-            $this->line("  ✓ {$recipient}");
+            SendHonorariumMail::dispatch(
+                $client->id,
+                $recipient,
+                $subject,
+                $bodyView,
+                $bodyData,
+                $attachmentPath,
+                $pdfName
+            );
+
+            $this->line("  → {$recipient}");
             $this->sent++;
         } catch (\Throwable $e) {
             $this->errors++;
             $this->error("  ✗ {$recipient} : " . $e->getMessage());
-            Log::error("[{$this->signature}] envoi à {$recipient} : " . $e->getMessage());
+            Log::error("[{$this->signature}] mise en file pour {$recipient} : " . $e->getMessage());
         }
+    }
+
+    /**
+     * Envoi immédiat, sans passer par la file.
+     * Réservé aux diagnostics: `--sync` sur n'importe quelle commande.
+     */
+    protected function sendNow(
+        Client $client,
+        string $recipient,
+        string $subject,
+        string $bodyView,
+        array $bodyData,
+        ?string $pdf = null,
+        ?string $pdfName = null
+    ): void {
+        $bodyData['clientName'] = $client->raison_sociale ?: 'CheckTime';
+
+        Mail::to($recipient)->send(new HonorariumMail($subject, $bodyView, $bodyData, $pdf, $pdfName));
+
+        EmailLog::create([
+            'client_id' => $client->id,
+            'receiver' => $recipient,
+            'subject' => $subject,
+            'sent_at' => now(),
+        ]);
     }
 }

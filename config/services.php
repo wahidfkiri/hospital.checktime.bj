@@ -31,6 +31,35 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+     | Mailtrap — envoi transactionnel par API HTTP.
+     |
+     | transport : 'sandbox' capture les messages dans une boîte de test et ne
+     |             les délivre jamais ; 'send' procède à l'envoi réel et exige
+     |             un domaine d'expédition vérifié chez Mailtrap.
+     */
+    'mailtrap' => [
+        'token' => env('MAILTRAP_API_TOKEN'),
+        'transport' => env('MAILTRAP_TRANSPORT', 'sandbox'),
+        'inbox_id' => env('MAILTRAP_INBOX_ID'),
+        'account_id' => env('MAILTRAP_ACCOUNT_ID'),
+        'timeout' => env('MAILTRAP_TIMEOUT', 30),
+        'category' => env('MAILTRAP_CATEGORY', 'Checktime Hopital'),
+
+        /*
+         | Débit. Les envois en masse (un message par membre du personnel)
+         | dépassent la limite des plans d'entrée de gamme dès le deuxième
+         | message. `min_interval_ms` espace les appels, `max_retries` réessaie
+         | avec une attente croissante si la limite est malgré tout atteinte.
+         */
+        'min_interval_ms' => env('MAILTRAP_MIN_INTERVAL_MS', 1200),
+        'max_retries' => env('MAILTRAP_MAX_RETRIES', 3),
+        'from' => [
+            'address' => env('MAILTRAP_FROM_ADDRESS', env('MAIL_FROM_ADDRESS')),
+            'name' => env('MAILTRAP_FROM_NAME', env('MAIL_FROM_NAME')),
+        ],
+    ],
+
     'zones' => [
     'base_url' => env('CHECKTIME_BASE_URL', 'http://54.37.15.111'),
     'sync_interval' => env('ZONES_SYNC_INTERVAL', 3600), // 1 heure

@@ -1,0 +1,39 @@
+[Unit]
+# Worker permanent de la file d'attente Checktime.
+#
+# Un seul processus, volontairement : l'espacement des envois Mailtrap est
+# maintenu en mémoire par processus. Plusieurs workers concurrents
+# contourneraient cette protection et provoqueraient des rejets « Too many
+# emails per second ».
+Description=Checktime — worker de la file d'attente
+After=network.target mysql.service
+
+[Service]
+Type=simple
+
+# ── À adapter ────────────────────────────────────────────────────────────
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/checktime
+ExecStart=/usr/bin/php /var/www/checktime/artisan queue:work \
+    --queue=default \
+    --sleep=3 \
+    --tries=3 \
+    --timeout=120 \
+    --max-time=3600
+# ─────────────────────────────────────────────────────────────────────────
+
+# --max-time=3600 fait sortir le worker toutes les heures ; systemd le
+# relance aussitôt. Cela libère la mémoire et recharge le code après un
+# déploiement, sans intervention.
+Restart=always
+RestartSec=5
+
+# Un redémarrage horaire ne doit pas être pris pour une boucle d'échec.
+StartLimitIntervalSec=0
+
+StandardOutput=append:/var/log/checktime/queue.log
+StandardError=append:/var/log/checktime/queue-error.log
+
+[Install]
+WantedBy=multi-user.target

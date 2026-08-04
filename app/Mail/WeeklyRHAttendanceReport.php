@@ -4,11 +4,12 @@
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class WeeklyRHAttendanceReport extends Mailable
+class WeeklyRHAttendanceReport extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 

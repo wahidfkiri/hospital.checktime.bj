@@ -34,6 +34,15 @@ return [
     */
 
     'mailers' => [
+        /*
+         | Envoi par l'API HTTP de Mailtrap.
+         | Enregistré par App\Providers\MailtrapServiceProvider ; les réglages
+         | se trouvent dans config/services.php sous la clé « mailtrap ».
+         */
+        'mailtrap' => [
+            'transport' => 'mailtrap',
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'host' => env('MAIL_HOST', 'smtp.mailgun.org'),

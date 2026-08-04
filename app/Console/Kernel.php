@@ -25,10 +25,25 @@ class Kernel extends ConsoleKernel
     // Nettoyage hebdomadaire
     $schedule->command('zones:cleanup')->weekly();
     
-    // Surveiller la queue
-    $schedule->command('queue:work --stop-when-empty')
-        ->everyMinute()
-        ->withoutOverlapping();
+    /*
+     * Traitement de la file.
+     *
+     * En hébergement mutualisé, faute de pouvoir maintenir un processus, on
+     * lance un worker éphémère chaque minute.
+     *
+     * Sur un serveur dédié ou un VPS, préférez un worker permanent géré par
+     * systemd : il démarre plus vite, redémarre seul, et surtout il traite les
+     * messages dans UN SEUL processus — condition nécessaire à l'espacement des
+     * envois Mailtrap, qui est par processus.
+     *
+     * Poser QUEUE_WORKER_VIA_SCHEDULER=false dans .env lorsqu'un worker
+     * systemd est en place, sous peine d'avoir deux workers concurrents.
+     */
+    if (env('QUEUE_WORKER_VIA_SCHEDULER', true)) {
+        $schedule->command('queue:work --stop-when-empty')
+            ->everyMinute()
+            ->withoutOverlapping();
+    }
 
         $schedule->command('attendance:send-weekly-reports')
         ->weeklyOn(Schedule::SATURDAY, '9:00')
