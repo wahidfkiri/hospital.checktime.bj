@@ -271,6 +271,7 @@ Route::middleware(['web', 'auth', 'role:super-admin'])
     ->name('admin.')
     ->group(function () {
         Route::get('/clients', [ClientAdminController::class, 'index'])->name('clients.index');
+        Route::post('/clients', [ClientAdminController::class, 'store'])->name('clients.store');
         Route::get('/clients/{id}/entrer', [ClientAdminController::class, 'select'])->name('clients.select');
         Route::get('/clients/quitter', [ClientAdminController::class, 'release'])->name('clients.release');
         Route::post('/clients/{id}/toggle-status', [ClientAdminController::class, 'toggleStatus'])->name('clients.toggle');

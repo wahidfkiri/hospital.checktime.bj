@@ -50,8 +50,11 @@
                 </div>
 
                 <div class="card">
-                    <div class="card-header">
+                    <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="mb-0">Clients</h5>
+                        <button type="button" class="btn btn-success" id="create-client-btn">
+                            <i class="bi bi-plus-circle me-1"></i> Nouveau client
+                        </button>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
@@ -140,6 +143,187 @@
                     </div>
                 </div>
             </section>
+        </div>
+    </div>
+</div>
+
+<!-- Création d'un client -->
+<div class="modal fade" id="createClientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nouveau client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <form id="createClientForm">
+                @csrf
+                <div class="modal-body">
+
+                    <h6 class="text-muted text-uppercase" style="font-size:.75rem;letter-spacing:1px;">
+                        Identité de la structure
+                    </h6>
+                    <div class="row mb-3">
+                        <div class="col-md-8">
+                            <label for="raison_sociale" class="form-label">
+                                Raison sociale <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="raison_sociale" name="raison_sociale"
+                                   required maxlength="255" placeholder="CLINIQUE ...">
+                            <div class="invalid-feedback" id="raison_sociale-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="sigle" class="form-label">Sigle</label>
+                            <input type="text" class="form-control" id="sigle" name="sigle" maxlength="50">
+                            <div class="invalid-feedback" id="sigle-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="rccm" class="form-label">RCCM <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="rccm" name="rccm" required maxlength="255">
+                            <div class="invalid-feedback" id="rccm-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="ifu" class="form-label">IFU</label>
+                            <input type="text" class="form-control" id="ifu" name="ifu" maxlength="255">
+                            <div class="invalid-feedback" id="ifu-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="directeur" class="form-label">Directeur</label>
+                            <input type="text" class="form-control" id="directeur" name="directeur" maxlength="255">
+                            <div class="invalid-feedback" id="directeur-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-5">
+                            <label for="client_email" class="form-label">
+                                E-mail de la structure <span class="text-danger">*</span>
+                            </label>
+                            <input type="email" class="form-control" id="client_email" name="email"
+                                   required maxlength="255">
+                            <div class="form-text">Reçoit les états destinés à la direction.</div>
+                            <div class="invalid-feedback" id="email-error"></div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="telephone" class="form-label">Téléphone</label>
+                            <input type="text" class="form-control" id="telephone" name="telephone" maxlength="20">
+                            <div class="invalid-feedback" id="telephone-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="ville" class="form-label">Ville</label>
+                            <input type="text" class="form-control" id="ville" name="ville" maxlength="100">
+                            <div class="invalid-feedback" id="ville-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="adresse" class="form-label">Adresse</label>
+                        <input type="text" class="form-control" id="adresse" name="adresse" maxlength="500">
+                        <div class="invalid-feedback" id="adresse-error"></div>
+                    </div>
+
+                    <hr>
+                    <h6 class="text-muted text-uppercase" style="font-size:.75rem;letter-spacing:1px;">
+                        Compte administrateur
+                    </h6>
+                    <div class="row mb-3">
+                        <div class="col-md-5">
+                            <label for="login_email" class="form-label">
+                                Identifiant de connexion <span class="text-danger">*</span>
+                            </label>
+                            <input type="email" class="form-control" id="login_email" name="login_email"
+                                   required maxlength="255" autocomplete="off">
+                            <div class="invalid-feedback" id="login_email-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="client_password" class="form-label">Mot de passe</label>
+                            <input type="text" class="form-control" id="client_password" name="password"
+                                   minlength="8" maxlength="64" autocomplete="off"
+                                   placeholder="Vide = généré">
+                            <div class="invalid-feedback" id="password-error"></div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="password_confirmation" class="form-label">Confirmation</label>
+                            <input type="text" class="form-control" id="password_confirmation"
+                                   name="password_confirmation" maxlength="64" autocomplete="off">
+                        </div>
+                    </div>
+
+                    <hr>
+                    <h6 class="text-muted text-uppercase" style="font-size:.75rem;letter-spacing:1px;">
+                        Accès à l'API biométrique
+                    </h6>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="api_token" class="form-label">Jeton</label>
+                            <input type="text" class="form-control" id="api_token" name="api_token" maxlength="255"
+                                   autocomplete="off" placeholder="Facultatif, renseignable plus tard">
+                            <div class="invalid-feedback" id="api_token-error"></div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="api_login" class="form-label">Identifiant API</label>
+                            <input type="text" class="form-control" id="api_login" name="api_login" maxlength="255">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="api_password" class="form-label">Mot de passe API</label>
+                            <input type="text" class="form-control" id="api_password" name="api_password" maxlength="255">
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info mb-0">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Sont créés automatiquement : les paramètres de communication, les règles de
+                        pénalités du cahier des charges, les 4 profils du personnel et les 4 types
+                        d'occupation.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-success" id="create-client-submit">
+                        <span id="create-client-text">Créer le client</span>
+                        <span id="create-client-spinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Identifiants du client créé, affichés une seule fois -->
+<div class="modal fade" id="createdClientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">Client créé</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body">
+                <p>Transmettez ces identifiants au client. Le mot de passe ne sera plus affiché.</p>
+                <table class="table table-bordered mb-0">
+                    <tr>
+                        <th style="width: 40%;">Client</th>
+                        <td id="created_name"></td>
+                    </tr>
+                    <tr>
+                        <th>Identifiant</th>
+                        <td><code id="created_email"></code></td>
+                    </tr>
+                    <tr>
+                        <th>Mot de passe</th>
+                        <td>
+                            <code id="created_password" style="font-size:1.1rem;"></code>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="copy-created">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="created-ok">J'ai noté</button>
+            </div>
         </div>
     </div>
 </div>
@@ -247,6 +431,96 @@ $(document).ready(function () {
                 Swal.fire('Erreur', (xhr.responseJSON || {}).message || 'Une erreur est survenue.', 'error');
             });
     });
+
+    // ---- Création d'un client ---------------------------------------------
+
+    function clearCreateErrors() {
+        $('#createClientForm .is-invalid').removeClass('is-invalid');
+        $('#createClientForm .invalid-feedback').text('');
+    }
+
+    $('#create-client-btn').on('click', function () {
+        clearCreateErrors();
+        $('#createClientForm')[0].reset();
+        new bootstrap.Modal('#createClientModal').show();
+    });
+
+    // L'identifiant de connexion reprend l'e-mail de la structure tant qu'il
+    // n'a pas été saisi à la main.
+    let loginTouche = false;
+    $('#login_email').on('input', () => { loginTouche = true; });
+    $('#client_email').on('input', function () {
+        if (!loginTouche) {
+            $('#login_email').val($(this).val());
+        }
+    });
+
+    $('#createClientForm').on('submit', function (e) {
+        e.preventDefault();
+        clearCreateErrors();
+
+        $('#create-client-submit').prop('disabled', true);
+        $('#create-client-spinner').removeClass('d-none');
+
+        $.ajax({
+            url: "{{ route('admin.clients.store') }}",
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function (response) {
+                bootstrap.Modal.getInstance(document.getElementById('createClientModal')).hide();
+
+                $('#created_name').text(response.data.raison_sociale);
+                $('#created_email').text(response.data.login_email);
+                $('#created_password').text(response.data.password);
+                new bootstrap.Modal('#createdClientModal').show();
+            },
+            error: function (xhr) {
+                const response = xhr.responseJSON || {};
+
+                if (xhr.status === 422 && response.errors) {
+                    Object.keys(response.errors).forEach(function (field) {
+                        $('#createClientForm [name="' + field + '"]').addClass('is-invalid');
+                        $('#' + field + '-error').text(response.errors[field][0]);
+                    });
+
+                    // Un champ en erreur peut se trouver hors de la zone visible.
+                    const premier = $('#createClientForm .is-invalid').first();
+                    if (premier.length) {
+                        premier[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    }
+
+                    return;
+                }
+
+                Swal.fire('Erreur', response.message || 'Une erreur est survenue.', 'error');
+            },
+            complete: function () {
+                $('#create-client-submit').prop('disabled', false);
+                $('#create-client-spinner').addClass('d-none');
+            }
+        });
+    });
+
+    $('#copy-created').on('click', function () {
+        const value = $('#created_password').text();
+
+        const done = () => Swal.fire({
+            toast: true, position: 'top-end', icon: 'success', title: 'Mot de passe copié',
+            showConfirmButton: false, timer: 1500
+        });
+
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(value).then(done);
+        } else {
+            const tmp = $('<textarea>').val(value).appendTo('body').select();
+            document.execCommand('copy');
+            tmp.remove();
+            done();
+        }
+    });
+
+    // La liste n'est rafraîchie qu'une fois les identifiants notés.
+    $('#created-ok').on('click', () => window.location.reload());
 
     // ---- Modification du mot de passe d'un client -------------------------
 

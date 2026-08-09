@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\DailyAttendance;
 use App\Models\Employee;
 use App\Models\HonorariumRun;
+use App\Services\ClientProvisioner;
 use App\Support\CurrentClient;
 use App\Support\PasswordGenerator;
 use Illuminate\Http\Request;
@@ -43,6 +44,64 @@ class ClientAdminController extends Controller
                 'employees' => Employee::count(),
             ],
         ]);
+    }
+
+    /**
+     * Crée un client et tout ce qui lui est nécessaire : compte
+     * administrateur, jeton d'API, paramètres, référentiels.
+     */
+    public function store(Request $request, ClientProvisioner $provisioner)
+    {
+        try {
+            $validated = $request->validate([
+                'raison_sociale' => 'required|string|max:255',
+                'sigle' => 'nullable|string|max:50',
+                'rccm' => 'required|string|max:255',
+                'ifu' => 'nullable|string|max:255',
+                'directeur' => 'nullable|string|max:255',
+                'email' => 'required|email|max:255',
+                'telephone' => 'nullable|string|max:20',
+                'adresse' => 'nullable|string|max:500',
+                'ville' => 'nullable|string|max:100',
+
+                // Compte administrateur du client.
+                'login_email' => 'required|email|max:255|unique:users,email',
+                'password' => 'nullable|string|min:8|max:64|confirmed',
+
+                // Accès à l'API biométrique.
+                'api_token' => 'nullable|string|max:255',
+                'api_login' => 'nullable|string|max:255',
+                'api_password' => 'nullable|string|max:255',
+            ], [
+                'login_email.unique' => 'Cette adresse de connexion est déjà utilisée par un autre compte.',
+                'password.confirmed' => 'La confirmation ne correspond pas au mot de passe saisi.',
+                'password.min' => 'Le mot de passe doit comporter au moins 8 caractères.',
+            ]);
+
+            $resultat = $provisioner->create($validated);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Client créé avec succès',
+                'data' => [
+                    'id' => $resultat['client']->id,
+                    'raison_sociale' => $resultat['client']->raison_sociale,
+                    'login_email' => $resultat['user']->email,
+                    // Affiché une seule fois : jamais stocké en clair.
+                    'password' => $resultat['password'],
+                    'generated' => $resultat['generated'],
+                ],
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['success' => false, 'errors' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            Log::error('Erreur création client : ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la création : ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     /** Entre dans le contexte d'un client. */
