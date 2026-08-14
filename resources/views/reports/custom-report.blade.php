@@ -29,6 +29,8 @@
                                             <input type="hidden" name="start_date" id="pdf_start_date">
                                             <input type="hidden" name="end_date" id="pdf_end_date">
                                             <input type="hidden" name="emp_code" id="pdf_emp_code">
+                                            {{-- Modèle d'édition retenu : dicte les colonnes du PDF. --}}
+                                            <input type="hidden" name="template_id" id="pdf_template_id">
                                         </form>
                                         
                                         <!-- Formulaire pour export PDF par département -->
@@ -75,6 +77,24 @@
                                                         @foreach($employees as $employee)
                                                             <option value="{{ $employee['emp_code'] }}">
                                                                 {{ $employee['emp_code'] }} - {{ $employee['full_name'] }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="form-group">
+                                                    <label for="report_template" class="form-label">
+                                                        Modèle d'édition (PDF)
+                                                        <a href="{{ route('settings.report-templates.index') }}"
+                                                           class="ms-1 text-decoration-none" title="Configurer les modèles">
+                                                            <i class="bi bi-gear"></i>
+                                                        </a>
+                                                    </label>
+                                                    <select class="form-control" id="report_template">
+                                                        @foreach($templates as $template)
+                                                            <option value="{{ $template->id }}" @selected($template->is_default)>
+                                                                {{ $template->name }}@if($template->is_default) (par défaut)@endif
                                                             </option>
                                                         @endforeach
                                                     </select>
@@ -851,11 +871,21 @@ $(document).ready(function() {
         var endDate = $('#report_end_date').val();
         var empCode = $('#report_emp_code').val();
         var empName = $('#report_emp_code option:selected').text();
-        
+        var templateId = $('#report_template').val();
+        var templateName = $('#report_template option:selected').text().trim();
+
+        // Le modèle commande les colonnes du PDF : sans lui, l'export n'a pas de forme définie.
+        if (!templateId) {
+            showSweetAlert('warning', 'Modèle requis',
+                "Sélectionnez un modèle d'édition avant d'exporter le PDF.");
+            return;
+        }
+
         var message = '<div class="text-start">' +
                      '<p><strong>Confirmer l\'export PDF ?</strong></p>' +
                      '<p><i class="bi bi-calendar me-1"></i> <strong>Période :</strong> ' + startDate + ' au ' + endDate + '</p>' +
                      '<p><i class="bi bi-person me-1"></i> <strong>Employé :</strong> ' + empName + '</p>' +
+                     '<p><i class="bi bi-layout-text-window me-1"></i> <strong>Modèle :</strong> ' + templateName + '</p>' +
                      '<p class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i> Cette opération peut prendre quelques secondes.</p>' +
                      '</div>';
         
@@ -867,6 +897,7 @@ $(document).ready(function() {
                 $('#pdf_start_date').val(startDate);
                 $('#pdf_end_date').val(endDate);
                 $('#pdf_emp_code').val(empCode);
+                $('#pdf_template_id').val(templateId);
                 setDepartmentInputs($('#exportPdfForm'), getSelectedDepartments());
                 $('#exportPdfForm').submit();
                 

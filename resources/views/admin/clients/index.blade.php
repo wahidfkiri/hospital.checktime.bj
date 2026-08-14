@@ -107,6 +107,11 @@
                                                             <i class="bi bi-box-arrow-in-right me-1"></i> Entrer
                                                         </a>
                                                     @endif
+                                                    <button type="button" class="btn btn-sm btn-info edit-client"
+                                                            data-id="{{ $client->id }}"
+                                                            title="Modifier la fiche">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
                                                     @if($client->user)
                                                         <button type="button" class="btn btn-sm btn-warning password-client"
                                                                 data-id="{{ $client->id }}"
@@ -120,6 +125,11 @@
                                                             class="btn btn-sm {{ $client->is_active ? 'btn-outline-danger' : 'btn-outline-success' }} toggle-client"
                                                             data-id="{{ $client->id }}">
                                                         {{ $client->is_active ? 'Désactiver' : 'Activer' }}
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-danger delete-client"
+                                                            data-id="{{ $client->id }}"
+                                                            title="Supprimer définitivement">
+                                                        <i class="bi bi-trash"></i>
                                                     </button>
                                                 </div>
                                             </td>
@@ -143,6 +153,203 @@
                     </div>
                 </div>
             </section>
+        </div>
+    </div>
+</div>
+
+<!-- Modification d'un client -->
+<div class="modal fade" id="editClientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Modifier le client <span id="edit_titre" class="text-muted"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+
+            <form id="editClientForm">
+                @csrf
+                <input type="hidden" id="edit_id">
+                <input type="hidden" name="force_token" id="edit_force_token" value="0">
+
+                <div class="modal-body">
+                    <h6 class="text-muted text-uppercase" style="font-size:.75rem;letter-spacing:1px;">
+                        Identité de la structure
+                    </h6>
+                    <div class="row mb-3">
+                        <div class="col-md-8">
+                            <label for="edit_raison_sociale" class="form-label">
+                                Raison sociale <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="edit_raison_sociale" name="raison_sociale"
+                                   required maxlength="255">
+                            <div class="invalid-feedback" id="edit-raison_sociale-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="edit_sigle" class="form-label">Sigle</label>
+                            <input type="text" class="form-control" id="edit_sigle" name="sigle" maxlength="50">
+                            <div class="invalid-feedback" id="edit-sigle-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="edit_rccm" class="form-label">RCCM <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="edit_rccm" name="rccm" required maxlength="255">
+                            <div class="invalid-feedback" id="edit-rccm-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="edit_ifu" class="form-label">IFU</label>
+                            <input type="text" class="form-control" id="edit_ifu" name="ifu" maxlength="255">
+                            <div class="invalid-feedback" id="edit-ifu-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="edit_directeur" class="form-label">Directeur</label>
+                            <input type="text" class="form-control" id="edit_directeur" name="directeur" maxlength="255">
+                            <div class="invalid-feedback" id="edit-directeur-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-5">
+                            <label for="edit_email" class="form-label">
+                                E-mail de la structure <span class="text-danger">*</span>
+                            </label>
+                            <input type="email" class="form-control" id="edit_email" name="email" required maxlength="255">
+                            <div class="invalid-feedback" id="edit-email-error"></div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="edit_telephone" class="form-label">Téléphone</label>
+                            <input type="text" class="form-control" id="edit_telephone" name="telephone" maxlength="20">
+                            <div class="invalid-feedback" id="edit-telephone-error"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="edit_ville" class="form-label">Ville</label>
+                            <input type="text" class="form-control" id="edit_ville" name="ville" maxlength="100">
+                            <div class="invalid-feedback" id="edit-ville-error"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="edit_adresse" class="form-label">Adresse</label>
+                        <input type="text" class="form-control" id="edit_adresse" name="adresse" maxlength="500">
+                        <div class="invalid-feedback" id="edit-adresse-error"></div>
+                    </div>
+
+                    <hr>
+                    <h6 class="text-muted text-uppercase" style="font-size:.75rem;letter-spacing:1px;">
+                        Compte administrateur
+                    </h6>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="edit_login_email" class="form-label">Identifiant de connexion</label>
+                            <input type="email" class="form-control" id="edit_login_email" name="login_email"
+                                   maxlength="255" autocomplete="off">
+                            <div class="form-text">Le mot de passe se change par le bouton dédié de la liste.</div>
+                            <div class="invalid-feedback" id="edit-login_email-error"></div>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <h6 class="text-muted text-uppercase" style="font-size:.75rem;letter-spacing:1px;">
+                        Accès à l'API biométrique
+                    </h6>
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <label for="edit_api_token" class="form-label">Jeton</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="edit_api_token" name="api_token"
+                                       maxlength="255" autocomplete="off">
+                                <button type="button" class="btn btn-outline-secondary tester-jeton"
+                                        data-champ="#edit_api_token" data-resultat="#edit_api_token_resultat">
+                                    <i class="bi bi-plug me-1"></i> Tester
+                                </button>
+                                <div class="invalid-feedback" id="edit-api_token-error"></div>
+                            </div>
+                            <div class="form-text" id="edit_api_token_resultat"></div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="edit_api_login" class="form-label">Identifiant API</label>
+                            <input type="text" class="form-control" id="edit_api_login" name="api_login" maxlength="255">
+                            <div class="invalid-feedback" id="edit-api_login-error"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="edit_api_password" class="form-label">Mot de passe API</label>
+                            <input type="text" class="form-control" id="edit_api_password" name="api_password"
+                                   maxlength="255" autocomplete="off" placeholder="Vide = inchangé">
+                        </div>
+                    </div>
+
+                    <div class="alert alert-light border mb-0">
+                        <i class="bi bi-shield-check me-1"></i>
+                        Un jeton modifié est vérifié auprès du serveur biométrique avant enregistrement.
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary" id="edit-client-submit">
+                        <span id="edit-client-text">Enregistrer</span>
+                        <span id="edit-client-spinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Suppression d'un client -->
+<div class="modal fade" id="deleteClientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">Supprimer définitivement</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+
+            <form id="deleteClientForm">
+                @csrf
+                <input type="hidden" id="delete_id">
+
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Cette action est <strong>irréversible</strong>. Seront détruits avec
+                        <strong id="delete_nom"></strong> :
+                    </p>
+
+                    <table class="table table-sm table-bordered">
+                        <tbody>
+                            <tr><th>Personnel</th><td class="text-end" id="delete_employees">—</td></tr>
+                            <tr><th>Journées de présence</th><td class="text-end" id="delete_attendances">—</td></tr>
+                            <tr><th>Pointages bruts</th><td class="text-end" id="delete_transactions">—</td></tr>
+                            <tr><th>Clôtures d'honoraires</th><td class="text-end" id="delete_runs">—</td></tr>
+                            <tr><th>Appareils</th><td class="text-end" id="delete_devices">—</td></tr>
+                            <tr><th>Compte de connexion</th><td class="text-end" id="delete_login">—</td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="alert alert-warning d-none" id="delete_contexte">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        Vous travaillez actuellement dans ce client. Quittez son contexte avant de le supprimer.
+                    </div>
+
+                    <label for="delete_confirmation" class="form-label">
+                        Recopiez la raison sociale pour confirmer :
+                    </label>
+                    <input type="text" class="form-control" id="delete_confirmation" name="confirmation"
+                           autocomplete="off" placeholder="Raison sociale exacte">
+                    <div class="invalid-feedback d-block" id="delete_erreur"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-danger" id="delete-client-submit" disabled>
+                        <span id="delete-client-text">Supprimer définitivement</span>
+                        <span id="delete-client-spinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -258,9 +465,16 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <label for="api_token" class="form-label">Jeton</label>
-                            <input type="text" class="form-control" id="api_token" name="api_token" maxlength="255"
-                                   autocomplete="off" placeholder="Facultatif, renseignable plus tard">
-                            <div class="invalid-feedback" id="api_token-error"></div>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="api_token" name="api_token" maxlength="255"
+                                       autocomplete="off" placeholder="Facultatif, renseignable plus tard">
+                                <button type="button" class="btn btn-outline-secondary tester-jeton"
+                                        data-champ="#api_token" data-resultat="#api_token_resultat">
+                                    <i class="bi bi-plug me-1"></i> Tester
+                                </button>
+                                <div class="invalid-feedback" id="api_token-error"></div>
+                            </div>
+                            <div class="form-text" id="api_token_resultat"></div>
                         </div>
                         <div class="col-md-3">
                             <label for="api_login" class="form-label">Identifiant API</label>
@@ -432,6 +646,240 @@ $(document).ready(function () {
             });
     });
 
+    // ---- Vérification d'un jeton biométrique -------------------------------
+
+    // Partagé par le formulaire de création et celui de modification.
+    $('.tester-jeton').on('click', function () {
+        const $bouton = $(this);
+        const jeton = $($bouton.data('champ')).val().trim();
+        const $resultat = $($bouton.data('resultat'));
+
+        if (!jeton) {
+            $resultat.removeClass('text-success text-danger').addClass('text-warning')
+                     .text('Saisissez un jeton avant de le tester.');
+            return;
+        }
+
+        const texte = $bouton.html();
+        $bouton.prop('disabled', true)
+               .html('<span class="spinner-border spinner-border-sm"></span> Test…');
+        $resultat.removeClass('text-success text-danger text-warning').text('');
+
+        $.post("{{ route('admin.clients.test-token') }}", { api_token: jeton })
+            .done(function (r) {
+                const classe = r.status === 'valid' ? 'text-success'
+                             : (r.status === 'invalid' ? 'text-danger' : 'text-warning');
+                const icone = r.status === 'valid' ? 'check-circle-fill'
+                            : (r.status === 'invalid' ? 'x-circle-fill' : 'exclamation-triangle-fill');
+
+                $resultat.removeClass('text-success text-danger text-warning').addClass(classe)
+                         .html('<i class="bi bi-' + icone + ' me-1"></i>' + r.message);
+            })
+            .fail(function (xhr) {
+                $resultat.removeClass('text-success text-warning').addClass('text-danger')
+                         .text((xhr.responseJSON || {}).message || 'Le test a échoué.');
+            })
+            .always(function () {
+                $bouton.prop('disabled', false).html(texte);
+            });
+    });
+
+    /*
+     * Serveur biométrique injoignable (409) : on ne peut ni valider ni
+     * invalider le jeton. Le super-admin tranche explicitement.
+     */
+    function proposerForcage(message, onConfirm) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Jeton non vérifiable',
+            html: message + '<br><br>Enregistrer quand même ?',
+            showCancelButton: true,
+            confirmButtonText: 'Enregistrer sans vérifier',
+            cancelButtonText: 'Annuler',
+            confirmButtonColor: '#d33'
+        }).then(function (r) {
+            if (r.isConfirmed) onConfirm();
+        });
+    }
+
+    // ---- Modification d'un client -----------------------------------------
+
+    const editUrl = "{{ route('admin.clients.edit', ['id' => '__ID__']) }}";
+    const updateUrl = "{{ route('admin.clients.update', ['id' => '__ID__']) }}";
+
+    function clearEditErrors() {
+        $('#editClientForm .is-invalid').removeClass('is-invalid');
+        $('#editClientForm .invalid-feedback').text('');
+        $('#edit_api_token_resultat').removeClass('text-success text-danger text-warning').text('');
+    }
+
+    $('.edit-client').on('click', function () {
+        const id = $(this).data('id');
+
+        $.get(editUrl.replace('__ID__', id))
+            .done(function (r) {
+                const d = r.data;
+
+                clearEditErrors();
+                $('#edit_id').val(d.id);
+                $('#edit_force_token').val(0);
+                $('#edit_titre').text('« ' + d.raison_sociale + ' »');
+
+                $('#edit_raison_sociale').val(d.raison_sociale);
+                $('#edit_sigle').val(d.sigle || '');
+                $('#edit_rccm').val(d.rccm || '');
+                $('#edit_ifu').val(d.ifu || '');
+                $('#edit_directeur').val(d.directeur || '');
+                $('#edit_email').val(d.email || '');
+                $('#edit_telephone').val(d.telephone || '');
+                $('#edit_ville').val(d.ville || '');
+                $('#edit_adresse').val(d.adresse || '');
+                $('#edit_login_email').val(d.login_email || '');
+                $('#edit_api_token').val(d.api_token || '');
+                $('#edit_api_login').val(d.api_login || '');
+                $('#edit_api_password').val('');
+
+                // Un client sans compte de connexion : le champ n'a rien à modifier.
+                $('#edit_login_email').prop('disabled', !d.has_user);
+
+                new bootstrap.Modal('#editClientModal').show();
+            })
+            .fail(function (xhr) {
+                Swal.fire('Erreur', (xhr.responseJSON || {}).message || 'Client introuvable.', 'error');
+            });
+    });
+
+    function envoyerModification() {
+        const id = $('#edit_id').val();
+
+        $('#edit-client-submit').prop('disabled', true);
+        $('#edit-client-spinner').removeClass('d-none');
+
+        $.ajax({
+            url: updateUrl.replace('__ID__', id),
+            type: 'POST',
+            data: $('#editClientForm').serialize() + '&_method=PUT'
+                + '&force_token=' + $('#edit_force_token').val(),
+            success: function (r) {
+                bootstrap.Modal.getInstance(document.getElementById('editClientModal')).hide();
+
+                Swal.fire({
+                    icon: 'success',
+                    title: r.message,
+                    text: r.token_message || '',
+                    timer: r.token_message ? 4000 : 2000,
+                    showConfirmButton: false
+                });
+                setTimeout(() => window.location.reload(), r.token_message ? 2200 : 1200);
+            },
+            error: function (xhr) {
+                const r = xhr.responseJSON || {};
+
+                if (xhr.status === 422 && r.errors) {
+                    clearEditErrors();
+                    Object.keys(r.errors).forEach(function (champ) {
+                        $('#editClientForm [name="' + champ + '"]').addClass('is-invalid');
+                        $('#edit-' + champ + '-error').text(r.errors[champ][0]);
+                    });
+
+                    const premier = $('#editClientForm .is-invalid').first();
+                    if (premier.length) {
+                        premier[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    }
+                    return;
+                }
+
+                if (xhr.status === 409 && r.can_force) {
+                    proposerForcage(r.message, function () {
+                        $('#edit_force_token').val(1);
+                        envoyerModification();
+                    });
+                    return;
+                }
+
+                Swal.fire('Erreur', r.message || 'Une erreur est survenue.', 'error');
+            },
+            complete: function () {
+                $('#edit-client-submit').prop('disabled', false);
+                $('#edit-client-spinner').addClass('d-none');
+            }
+        });
+    }
+
+    $('#editClientForm').on('submit', function (e) {
+        e.preventDefault();
+        clearEditErrors();
+        envoyerModification();
+    });
+
+    // ---- Suppression d'un client ------------------------------------------
+
+    const impactUrl = "{{ route('admin.clients.impact', ['id' => '__ID__']) }}";
+    const destroyUrl = "{{ route('admin.clients.destroy', ['id' => '__ID__']) }}";
+    let nomASaisir = '';
+
+    $('.delete-client').on('click', function () {
+        const id = $(this).data('id');
+
+        $.get(impactUrl.replace('__ID__', id))
+            .done(function (r) {
+                const d = r.data;
+                nomASaisir = d.raison_sociale;
+
+                $('#delete_id').val(id);
+                $('#delete_nom').text(d.raison_sociale);
+                $('#delete_employees').text(d.counts.employees);
+                $('#delete_attendances').text(d.counts.attendances);
+                $('#delete_transactions').text(d.counts.transactions);
+                $('#delete_runs').text(d.counts.runs);
+                $('#delete_devices').text(d.counts.devices);
+                $('#delete_login').text(d.login_email || '—');
+
+                $('#delete_contexte').toggleClass('d-none', !d.is_current);
+                $('#delete_confirmation').val('').prop('disabled', d.is_current);
+                $('#delete_erreur').text('');
+                $('#delete-client-submit').prop('disabled', true);
+
+                new bootstrap.Modal('#deleteClientModal').show();
+            })
+            .fail(function (xhr) {
+                Swal.fire('Erreur', (xhr.responseJSON || {}).message || 'Client introuvable.', 'error');
+            });
+    });
+
+    // Le bouton ne s'active qu'une fois le nom recopié exactement.
+    $('#delete_confirmation').on('input', function () {
+        const correspond = $(this).val().trim().toLowerCase() === nomASaisir.trim().toLowerCase();
+        $('#delete-client-submit').prop('disabled', !correspond);
+    });
+
+    $('#deleteClientForm').on('submit', function (e) {
+        e.preventDefault();
+
+        const id = $('#delete_id').val();
+        $('#delete-client-submit').prop('disabled', true);
+        $('#delete-client-spinner').removeClass('d-none');
+
+        $.ajax({
+            url: destroyUrl.replace('__ID__', id),
+            type: 'POST',
+            data: { _method: 'DELETE', confirmation: $('#delete_confirmation').val() },
+            success: function (r) {
+                bootstrap.Modal.getInstance(document.getElementById('deleteClientModal')).hide();
+                Swal.fire({ icon: 'success', title: r.message, timer: 2000, showConfirmButton: false });
+                setTimeout(() => window.location.reload(), 1200);
+            },
+            error: function (xhr) {
+                const r = xhr.responseJSON || {};
+                $('#delete_erreur').text(r.message || 'La suppression a échoué.');
+            },
+            complete: function () {
+                $('#delete-client-spinner').addClass('d-none');
+                $('#delete-client-submit').prop('disabled', false);
+            }
+        });
+    });
+
     // ---- Création d'un client ---------------------------------------------
 
     function clearCreateErrors() {
@@ -458,14 +906,17 @@ $(document).ready(function () {
     $('#createClientForm').on('submit', function (e) {
         e.preventDefault();
         clearCreateErrors();
+        envoyerCreation(false);
+    });
 
+    function envoyerCreation(forcerJeton) {
         $('#create-client-submit').prop('disabled', true);
         $('#create-client-spinner').removeClass('d-none');
 
         $.ajax({
             url: "{{ route('admin.clients.store') }}",
             type: 'POST',
-            data: $(this).serialize(),
+            data: $('#createClientForm').serialize() + '&force_token=' + (forcerJeton ? 1 : 0),
             success: function (response) {
                 bootstrap.Modal.getInstance(document.getElementById('createClientModal')).hide();
 
@@ -492,6 +943,14 @@ $(document).ready(function () {
                     return;
                 }
 
+                // Serveur biométrique injoignable : le jeton reste invérifiable.
+                if (xhr.status === 409 && response.can_force) {
+                    proposerForcage(response.message, function () {
+                        envoyerCreation(true);
+                    });
+                    return;
+                }
+
                 Swal.fire('Erreur', response.message || 'Une erreur est survenue.', 'error');
             },
             complete: function () {
@@ -499,7 +958,7 @@ $(document).ready(function () {
                 $('#create-client-spinner').addClass('d-none');
             }
         });
-    });
+    }
 
     $('#copy-created').on('click', function () {
         const value = $('#created_password').text();

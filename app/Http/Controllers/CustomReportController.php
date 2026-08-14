@@ -9,6 +9,8 @@ use App\Models\DailyAttendance;
 use App\Models\EmployeeSchedule;
 use App\Models\Mission;
 use App\Models\Leave;
+use App\Models\ReportTemplate;
+use App\Reports\PresencePonctualiteColumns;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
@@ -52,7 +54,15 @@ class CustomReportController extends Controller
             ->sort()
             ->values();
 
-        return view('reports.custom-report', compact('employees', 'departments', 'client'));
+        // L'export impose de choisir un modèle : on garantit qu'il en existe un.
+        ReportTemplate::ensureDefaultFor($client->id);
+
+        $templates = ReportTemplate::forClient($client->id)
+            ->forReport(PresencePonctualiteColumns::REPORT_KEY)
+            ->orderByDesc('is_default')->orderBy('name')
+            ->get(['id', 'name', 'description', 'is_default']);
+
+        return view('reports.custom-report', compact('employees', 'departments', 'client', 'templates'));
     }
 
     /**
@@ -806,7 +816,8 @@ class CustomReportController extends Controller
                 'end_date'   => 'required|date|after_or_equal:start_date',
                 'emp_code'   => 'nullable|string',
                 'department_ids' => 'nullable|array',
-                'department_ids.*' => 'nullable|string'
+                'department_ids.*' => 'nullable|string',
+                'template_id' => 'nullable|integer',
             ]);
 
             if ($validator->fails()) {
@@ -822,8 +833,16 @@ class CustomReportController extends Controller
                 $departmentIds = ['all'];
             }
 
+            /*
+             * Le modele dicte les colonnes et la mise en page. `resolveFor()`
+             * verifie l'appartenance au client et retombe sur le modele par
+             * defaut : un identifiant absent ou etranger ne peut donc pas faire
+             * sortir l'edition d'un autre client, ni provoquer d'erreur.
+             */
+            $template = ReportTemplate::resolveFor($client->id, $request->input('template_id'));
+
             $reportData = $this->getPresencePonctualiteData($client, $startDate, $endDate, $empCode, $departmentIds);
-            $totals = $this->calculateTotals($reportData);
+            $options = $template->resolvedOptions();
 
             $data = [
                 'start_date'      => $startDate,
@@ -831,14 +850,17 @@ class CustomReportController extends Controller
                 'export_date'     => Carbon::now(),
                 'client'          => $client,
                 'report_data'     => $reportData,
-                'totals'          => $totals,
                 'total_employees' => count($reportData),
                 'period_days'     => Carbon::parse($startDate)->diffInDays(Carbon::parse($endDate)) + 1,
                 'signatairePostes' => $this->getSignatairePostes($client),
+                'columns'         => $template->resolvedColumns(),
+                'catalogue'       => PresencePonctualiteColumns::all(),
+                'options'         => $options,
+                'template_name'   => $template->name,
             ];
 
-            $pdf = Pdf::loadView('reports.exports.custom-report-pdf', $data);
-            $pdf->setPaper('A4', 'landscape');
+            $pdf = Pdf::loadView('reports.exports.custom-report-pdf-template', $data);
+            $pdf->setPaper('A4', $options['orientation']);
 
             $filename = 'rapport_presence_ponctualite_' . Carbon::now()->format('Y-m-d_H-i-s') . '.pdf';
             return $pdf->download($filename);

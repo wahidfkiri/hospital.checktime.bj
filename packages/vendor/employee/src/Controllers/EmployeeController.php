@@ -15,7 +15,7 @@ use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Http;
 use App\Support\CurrentClient;
 
 class EmployeeController extends Controller
@@ -540,7 +540,9 @@ public function destroy($id)
                 // Préparer les paramètres
                 $params = [
                     'page' => $page,
-                    'limit' => 300
+                    // L'API ignore `limit` et sert 10 éléments par page ;
+                    // `page_size` est le paramètre qu'elle honore réellement.
+                    'page_size' => 300,
                 ];
                 
                 // Utiliser votre méthode get() existante

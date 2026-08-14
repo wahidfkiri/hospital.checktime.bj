@@ -60,7 +60,7 @@ class ClientProvisioner
         $this->assertUnique($data);
 
         $generated = empty($data['password']);
-        $password = $data['password'] ?: PasswordGenerator::make();
+        $password = $generated ? PasswordGenerator::make() : $data['password'];
 
         return DB::transaction(function () use ($data, $password, $generated) {
             $user = User::create([
@@ -91,12 +91,14 @@ class ClientProvisioner
             // Jeton de l'API biométrique. `login` est unique et `password` non
             // nul au niveau du schéma: on renseigne des valeurs de repli.
             if (!empty($data['api_token'])) {
-                AccessConfig::create([
+                // forceFill : `login` et `password` ne figurent pas dans le
+                // $fillable du modèle, alors que le schéma les exige.
+                (new AccessConfig())->forceFill([
                     'client_id' => $client->id,
-                    'login' => $data['api_login'] ?: 'api-' . $client->id,
+                    'login' => !empty($data['api_login']) ? $data['api_login'] : 'api-' . $client->id,
                     'password' => $data['api_password'] ?? '',
                     'general_token' => $data['api_token'],
-                ]);
+                ])->save();
             }
 
             Setting::create([

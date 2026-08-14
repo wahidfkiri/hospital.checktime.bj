@@ -11,7 +11,7 @@ use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Http;
 use App\Support\CurrentClient;
 
 class AreaController extends Controller
@@ -381,7 +381,9 @@ public function destroy($id)
                 ->timeout(30)
                 ->get('http://54.37.15.111/personnel/api/areas/', [
                     'page' => $page,
-                    'limit' => 100
+                    // L'API ignore `limit` et sert 10 éléments par page ;
+                    // `page_size` est le paramètre qu'elle honore réellement.
+                    'page_size' => 100,
                 ]);
                 
                 if (!$response->successful()) {

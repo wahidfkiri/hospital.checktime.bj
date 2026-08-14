@@ -59,8 +59,15 @@ class DeviceController extends Controller
         }
         
         $lastSync = Cache::get('devices_last_sync_' . $clientId, 0);
-        $syncInterval = 300; // 5 minutes pour les tests, ajustez selon vos besoins
-        
+
+        /*
+         * L'intervalle doit rester inferieur au seuil de mise hors ligne :
+         * il valait 300 s pour un seuil de 180 s, donc la derniere activite
+         * connue pouvait avoir 5 minutes de retard et tout terminal, meme
+         * parfaitement vivant, s'affichait « Inactif ».
+         */
+        $syncInterval = (int) config('checktime.devices.sync_interval', 60);
+
         // Si jamais synchronisé ou si ça fait plus de X secondes
         if ($lastSync == 0 || (time() - $lastSync) > $syncInterval) {
             // Marquer comme en cours de synchronisation
@@ -144,9 +151,11 @@ class DeviceController extends Controller
                     "Accept" => "application/json"
                 ])
                 ->timeout(30)
-                ->get('http://54.37.15.111/iclock/api/terminals/', [
+                ->get(rtrim(config('checktime.base_url'), '/') . '/iclock/api/terminals/', [
                     'page' => $page,
-                    'limit' => 100
+                    // L'API ignore `limit` et sert alors 10 elements par page ;
+                    // `page_size` est le parametre qu'elle honore reellement.
+                    'page_size' => 100,
                 ]);
                 
                 if (!$response->successful()) {
@@ -188,30 +197,33 @@ class DeviceController extends Controller
     private function syncSingleDevice(array $deviceData, int $clientId): bool
     {
         try {
-            // Vérifier les données minimales
-            if (empty($deviceData['sn']) || empty($deviceData['alias'])) {
+            // Le numero de serie identifie le terminal ; l'alias est facultatif
+            // et ne doit pas conditionner l'enregistrement (un terminal sans
+            // alias n'apparaissait jamais dans la liste).
+            if (empty($deviceData['sn'])) {
                 return false;
             }
-            
+
             $deviceCode = $deviceData['sn'];
-            
+
             // Vérifier si la device existe déjà
             $existingDevice = Device::where('device_sn', $deviceCode)
                                ->where('client_id', $clientId)
                                ->first();
-            
+
             // Préparer les données
             $deviceAttributes = [
-                'alias' => $deviceData['alias'],
+                'alias' => ($deviceData['alias'] ?? null) ?: $deviceCode,
                 'ip' => $deviceData['ip_address'] ?? null,
                 'terminal_name' => $deviceData['terminal_name'] ?? null,
                 'area_name' => $deviceData['area_name'] ?? null,
-                'last_sync' => $deviceData['last_activity'] ?? null,
+                // Derniere activite du terminal, ramenee en UTC (voir la methode).
+                'last_sync' => $this->deviceActivityToUtc($deviceData),
+                // Horodate notre propre passage : c'est cette colonne qui indique
+                // si la liste affichee est fraiche ou non.
                 'last_synced_at' => now(),
-                'metadata' => json_encode($deviceData),
-                'updated_at' => now(),
             ];
-            
+
             if ($existingDevice) {
                 // Mettre à jour la device existante
                 $existingDevice->update($deviceAttributes);
@@ -220,8 +232,7 @@ class DeviceController extends Controller
                 // Créer une nouvelle device
                 $deviceAttributes['device_sn'] = $deviceCode;
                 $deviceAttributes['client_id'] = $clientId;
-                $deviceAttributes['created_at'] = now();
-                
+
                 Device::create($deviceAttributes);
                 Log::info("Device créée: {$deviceCode} (client {$clientId})");
             }
@@ -232,6 +243,50 @@ class DeviceController extends Controller
             Log::error("Erreur syncSingleDevice {$deviceData['sn']}: " . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Ramene `last_activity` en UTC.
+     *
+     * L'API exprime cet horodatage dans le fuseau du terminal, pas en UTC.
+     * Mesure faite sur le terminal BSTI230914001 (Benin, terminal_tz = 1) :
+     * l'API annonce 00:31:59 alors qu'il est 23:32:18 UTC. Interprete en UTC,
+     * l'horodatage tombe 59 minutes dans le futur ; interprete en UTC+1, il a
+     * 19 secondes — un battement plausible.
+     *
+     * Sans cette conversion, l'ecart mesure vaut toujours environ une heure et
+     * aucun terminal ne peut passer sous un seuil de 3 minutes.
+     */
+    private function deviceActivityToUtc(array $deviceData): ?string
+    {
+        $activity = $deviceData['last_activity'] ?? null;
+
+        if (empty($activity)) {
+            return null;
+        }
+
+        try {
+            return \Carbon\Carbon::parse($activity, $this->deviceTimezone($deviceData))
+                ->setTimezone(config('app.timezone'))
+                ->format('Y-m-d H:i:s');
+        } catch (\Exception $e) {
+            Log::warning("last_activity illisible pour {$deviceData['sn']} : {$activity}");
+
+            return null;
+        }
+    }
+
+    /**
+     * Fuseau du terminal. `terminal_tz` est un decalage en heures (1 = UTC+1) ;
+     * a defaut on retombe sur le fuseau de l'etablissement.
+     */
+    private function deviceTimezone(array $deviceData): string
+    {
+        if (isset($deviceData['terminal_tz']) && is_numeric($deviceData['terminal_tz'])) {
+            return sprintf('%+03d:00', (int) $deviceData['terminal_tz']);
+        }
+
+        return config('checktime.devices.local_timezone', 'Africa/Porto-Novo');
     }
 
     /**
@@ -310,49 +365,68 @@ class DeviceController extends Controller
                     return $device->terminal_name ?? 'N/A';
                 })
                 ->addColumn('status', function($device) {
-                    if (!$device->last_sync) {
-                        return '<span class="badge bg-danger-light text-danger">
-                            <i class="bi bi-circle-fill me-1 fs-6"></i> Inactif
-                        </span>';
-                    }
-
-                    if (\Carbon\Carbon::parse($device->last_sync)->diffInDays(now()) <= 15) {
+                    if ($device->isOnline()) {
                         return '<span class="badge bg-success-light text-success">
                             <i class="bi bi-check-circle-fill me-1 fs-6"></i> Actif
                         </span>';
-                    } else {
-                        return '<span class="badge bg-danger-light text-danger">
-                            <i class="bi bi-x-circle-fill me-1 fs-6"></i> Inactif
-                        </span>';
                     }
+
+                    return '<span class="badge bg-danger-light text-danger">
+                        <i class="bi bi-x-circle-fill me-1 fs-6"></i> Inactif
+                    </span>';
                 })
                 ->addColumn('last_sync', function($device) {
-                    // Affiche la date de la dernière synchronisation réelle
-                    // (enregistrée à chaque sync : chargement de page ou bouton Synchroniser)
-                    if (!$device->last_synced_at) {
+                    // La colonne s'intitule « Dernière activité » : on affiche donc
+                    // bien l'activite du terminal, et non l'heure de notre synchro
+                    // (reportee en seconde ligne).
+                    if (!$device->last_sync) {
                         return '<span class="text-muted">Jamais</span>';
                     }
 
-                    $daysAgo = \Carbon\Carbon::parse($device->last_synced_at)->diffInDays(now());
-                    $formattedDate = \Carbon\Carbon::parse($device->last_synced_at)->format('d/m/Y H:i:s');
+                    $classe = $device->isOnline() ? 'text-success' : 'text-danger';
 
-                    if ($daysAgo == 0) {
-                        return '<span class="text-success">Aujourd\'hui</span><br>
-                                <small class="text-muted">' . \Carbon\Carbon::parse($device->last_synced_at)->format('H:i:s') . '</small>';
-                    } elseif ($daysAgo == 1) {
-                        return '<span class="text-success">Hier</span><br>
-                                <small class="text-muted">' . \Carbon\Carbon::parse($device->last_synced_at)->format('H:i:s') . '</small>';
-                    } elseif ($daysAgo <= 15) {
-                        return '<span>' . $formattedDate . '</span><br>
-                                <small class="text-success">Il y a ' . $daysAgo . ' jour(s)</small>';
-                    } else {
-                        return '<span>' . $formattedDate . '</span><br>
-                                <small class="text-danger">Il y a ' . $daysAgo . ' jours</small>';
+                    $local = $device->last_sync
+                        ->copy()
+                        ->setTimezone(config('checktime.devices.local_timezone', 'Africa/Porto-Novo'));
+
+                    $ligne = '<span>' . $local->format('d/m/Y H:i:s') . '</span><br>'
+                        . '<small class="' . $classe . '">' . $this->humaniserDelai($device->last_sync) . '</small>';
+
+                    if ($device->last_synced_at) {
+                        $ligne .= '<br><small class="text-muted">synchro : '
+                            . $this->humaniserDelai($device->last_synced_at) . '</small>';
                     }
+
+                    return $ligne;
                 })
                 ->rawColumns(['status', 'last_sync'])
                 ->make(true);
         }
+    }
+
+    /**
+     * « il y a 42 s », « il y a 7 min »… Le seuil se comptant en minutes,
+     * l'ancien affichage en jours ne permettait pas de le verifier a l'oeil.
+     */
+    private function humaniserDelai(\Carbon\Carbon $date): string
+    {
+        $secondes = max(0, $date->diffInSeconds(now(), false));
+
+        if ($secondes < 60) {
+            return "il y a {$secondes} s";
+        }
+
+        if ($secondes < 3600) {
+            return 'il y a ' . intdiv($secondes, 60) . ' min';
+        }
+
+        if ($secondes < 86400) {
+            return 'il y a ' . intdiv($secondes, 3600) . ' h';
+        }
+
+        $jours = intdiv($secondes, 86400);
+
+        return "il y a {$jours} jour" . ($jours > 1 ? 's' : '');
     }
 
     /**
@@ -385,20 +459,17 @@ class DeviceController extends Controller
             $query->where('terminal_name', 'LIKE', '%' . $request->terminal_name . '%');
         }
         
-        // Filtre par statut (actif/inactif)
+        // Filtre par statut (actif/inactif) — meme seuil que le badge affiche.
         if ($request->has('status') && !empty($request->status)) {
-            $now = now();
-            $fifteenDaysAgo = now()->subDays(15);
-            
+            $seuil = Device::onlineSince();
+
             if ($request->status == 'active') {
-                // Actif: last_sync existe et date ≤ 15 jours
                 $query->whereNotNull('last_sync')
-                      ->where('last_sync', '>=', $fifteenDaysAgo);
+                      ->where('last_sync', '>=', $seuil);
             } elseif ($request->status == 'inactive') {
-                // Inactif: pas de last_sync OU date > 15 jours
-                $query->where(function($q) use ($fifteenDaysAgo) {
+                $query->where(function($q) use ($seuil) {
                     $q->whereNull('last_sync')
-                      ->orWhere('last_sync', '<', $fifteenDaysAgo);
+                      ->orWhere('last_sync', '<', $seuil);
                 });
             }
         }
@@ -468,15 +539,32 @@ class DeviceController extends Controller
         }
         
         $clientId = $client->id;
-        
+
+        // La date vient de la table et non du cache : le cache est vide apres un
+        // `cache:clear` ou un redemarrage, alors que la colonne, elle, subsiste.
+        $derniere = Device::where('client_id', $clientId)->max('last_synced_at');
+
+        $enLigne = Device::where('client_id', $clientId)
+            ->whereNotNull('last_sync')
+            ->where('last_sync', '>=', Device::onlineSince())
+            ->count();
+
+        $total = Device::where('client_id', $clientId)->count();
+
         $status = [
-            'total_devices' => Device::where('client_id', $clientId)->count(),
-            'last_sync' => Cache::get('devices_last_sync_' . $clientId) ? 
-                date('d/m/Y H:i:s', Cache::get('devices_last_sync_' . $clientId)) : 'Jamais',
+            'total_devices' => $total,
+            'online_devices' => $enLigne,
+            'offline_devices' => $total - $enLigne,
+            'offline_after' => Device::offlineAfterSeconds(),
+            'last_sync' => $derniere
+                ? \Carbon\Carbon::parse($derniere)
+                    ->setTimezone(config('checktime.devices.local_timezone', 'Africa/Porto-Novo'))
+                    ->format('d/m/Y H:i:s')
+                : 'Jamais',
             'is_syncing' => Cache::get('devices_syncing_' . $clientId, false),
             'client_name' => $client->raison_sociale ?? 'Client #' . $clientId
         ];
-        
+
         return response()->json($status);
     }
 

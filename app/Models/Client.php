@@ -18,6 +18,11 @@ class Client extends Model
         'email',
         'telephone',
         'adresse',
+        // `ville` et `country` existent en base et sont lues par scopeSearch()
+        // et getAdresseCompleteAttribute(), mais n'étaient pas assignables :
+        // toute saisie était silencieusement ignorée.
+        'ville',
+        'country',
         'logo',
         'user_id',
         'is_active'

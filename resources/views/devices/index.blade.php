@@ -241,6 +241,17 @@ $(document).ready(function() {
     $('#sync_button').on('click', function() {
         performSync(false);
     });
+
+    /*
+     * Le statut bascule au bout de {{ (int) config('checktime.devices.offline_after', 180) }} secondes
+     * d'inactivite. Sans rafraichissement periodique, la page continuerait
+     * d'afficher indefiniment l'etat constate au chargement.
+     * `reload(null, false)` preserve la page courante et les filtres saisis.
+     */
+    setInterval(function() {
+        table.ajax.reload(null, false);
+        loadSyncStatus();
+    }, {{ (int) config('checktime.devices.sync_interval', 60) * 1000 }});
     
     // Reset et Sync
     $('#reset_sync').on('click', function() {
@@ -263,7 +274,8 @@ $(document).ready(function() {
     function performSync(reset = false) {
         var $button = reset ? $('#reset_sync') : $('#sync_button');
         var originalText = $button.html();
-        var action = reset ? 'reset-sync' : 'sync';
+        // Les URI sont `devices/sync` et `devices/reset` (cf. routes/web.php).
+        var action = reset ? 'reset' : 'sync';
         
         $button.prop('disabled', true).html('<i class="bi bi-arrow-repeat spin"></i> En cours...');
         $('#sync-alert').removeClass('d-none');
@@ -310,14 +322,18 @@ $(document).ready(function() {
     // Charger le statut de synchronisation
     function loadSyncStatus() {
         $.ajax({
-            url: "{{ url('devices/sync-status') }}",
+            url: "{{ route('devices.status') }}",
             type: 'GET',
             success: function(response) {
                 if (response.client_name !== 'Non associé') {
                     $('#sync-status-container').show();
                     $('#client-name').text(response.client_name);
                     $('#last-sync').text(response.last_sync);
-                    $('#total-devices').text(response.total_devices);
+                    $('#total-devices').text(
+                        response.total_devices +
+                        ' (' + response.online_devices + ' actif(s), ' +
+                        response.offline_devices + ' inactif(s))'
+                    );
                 }
             }
         });

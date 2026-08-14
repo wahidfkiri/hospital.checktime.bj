@@ -24,6 +24,7 @@ use App\Http\Controllers\ScheduleAssignmentController;
 use App\Http\Controllers\EmployeeScheduleController;
 use App\Http\Controllers\EmployeePermissionController;
 use App\Http\Controllers\CustomReportController;
+use App\Http\Controllers\ReportTemplateController;
 use App\Http\Controllers\MailtrapController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SignataireController;
@@ -232,6 +233,17 @@ Route::prefix('settings')->group(function () {
     Route::delete('/signataires/postes/{id}', [SignataireController::class, 'destroyPoste'])->name('settings.signataires.postes.destroy');
     Route::post('/signataires/responsables', [SignataireController::class, 'storeSignataire'])->name('settings.signataires.responsables.store');
     Route::delete('/signataires/responsables/{id}', [SignataireController::class, 'destroySignataire'])->name('settings.signataires.responsables.destroy');
+
+    // Modèles d'édition du rapport d'assiduité et de ponctualité
+    Route::prefix('modeles-rapport')->name('settings.report-templates.')->group(function () {
+        Route::get('/', [ReportTemplateController::class, 'index'])->name('index');
+        Route::get('/list', [ReportTemplateController::class, 'list'])->name('list');
+        Route::post('/', [ReportTemplateController::class, 'store'])->name('store');
+        Route::put('/{id}', [ReportTemplateController::class, 'update'])->name('update');
+        Route::delete('/{id}', [ReportTemplateController::class, 'destroy'])->name('destroy');
+        Route::post('/{id}/default', [ReportTemplateController::class, 'setDefault'])->name('default');
+        Route::post('/{id}/duplicate', [ReportTemplateController::class, 'duplicate'])->name('duplicate');
+    });
 });
 // Routes pour le rapport personnalisé
 Route::get('/rapport/presence-ponctualite', [CustomReportController::class, 'presencePonctualite'])->name('reports.custom.presence');
@@ -276,6 +288,13 @@ Route::middleware(['web', 'auth', 'role:super-admin'])
         Route::get('/clients/quitter', [ClientAdminController::class, 'release'])->name('clients.release');
         Route::post('/clients/{id}/toggle-status', [ClientAdminController::class, 'toggleStatus'])->name('clients.toggle');
         Route::post('/clients/{id}/mot-de-passe', [ClientAdminController::class, 'resetPassword'])->name('clients.password');
+
+        // Modification, suppression et vérification du jeton biométrique.
+        Route::post('/clients/test-token', [ClientAdminController::class, 'testToken'])->name('clients.test-token');
+        Route::get('/clients/{id}/edit', [ClientAdminController::class, 'edit'])->name('clients.edit');
+        Route::put('/clients/{id}', [ClientAdminController::class, 'update'])->name('clients.update');
+        Route::get('/clients/{id}/impact-suppression', [ClientAdminController::class, 'deletionImpact'])->name('clients.impact');
+        Route::delete('/clients/{id}', [ClientAdminController::class, 'destroy'])->name('clients.destroy');
     });
 
 /*

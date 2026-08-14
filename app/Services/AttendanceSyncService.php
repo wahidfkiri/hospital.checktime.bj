@@ -16,7 +16,13 @@ use Illuminate\Http\Client\RequestException;
 class AttendanceSyncService
 {
     private $apiBaseUrl = 'http://54.37.15.111/iclock/api/transactions/';
-    
+
+    /** Éléments par page demandés à l'API (paramètre `page_size`). */
+    private const PAGE_SIZE = 100;
+
+    /** Garde-fou contre une pagination qui ne se terminerait jamais. */
+    private const MAX_PAGES = 200;
+
     // Configuration des timeouts et retry
     private $connectionTimeout = 10; // Timeout de connexion en secondes
     private $requestTimeout = 30; // Timeout total de la requête en secondes
@@ -60,9 +66,27 @@ class AttendanceSyncService
         }
         
         $employees = $client->employees()->whereNotNull('emp_code')->get();
+
+        /*
+         * La synchronisation part des employés enregistrés localement : sans
+         * eux, la boucle ne fait rien et l'écran affichait « synchronisation
+         * effectuée » avec zéro résultat, sans aucune explication.
+         *
+         * On remonte désormais le cas à l'appelant.
+         */
+        if ($employees->isEmpty()) {
+            Log::warning("Client {$client->id} : aucun employé local, rien à synchroniser.");
+
+            throw new \RuntimeException(
+                "Aucun employé n'est enregistré pour ce client. "
+                . "Synchronisez d'abord la liste du personnel (Gestion des employés → Synchroniser), "
+                . "puis relancez la synchronisation des pointages."
+            );
+        }
+
         $successCount = 0;
         $errorCount = 0;
-        
+
         foreach ($employees as $employee) {
             try {
                 $result = $this->syncEmployeeAttendances($client, $employee, $accessConfig->general_token, $daysBack);
@@ -116,9 +140,15 @@ class AttendanceSyncService
                 
                 if ($response && isset($response['data']) && count($response['data']) > 0) {
                     $allTransactions = array_merge($allTransactions, $response['data']);
-                    
-                    // Vérifier s'il y a plus de pages
-                    if (isset($response['next']) && $response['next'] && count($response['data']) >= 100) {
+
+                    /*
+                     * Seul le lien `next` fait foi. L'ancienne condition
+                     * exigeait en plus une page pleine (>= 100 éléments) : comme
+                     * l'API n'en sert que 10, elle n'était jamais satisfaite et
+                     * la pagination s'arrêtait à la première page — au plus
+                     * 10 pointages par employé étaient récupérés.
+                     */
+                    if (!empty($response['next']) && $page < self::MAX_PAGES) {
                         $page++;
                         usleep(200000); // Pause de 200ms entre les pages
                     } else {
@@ -191,7 +221,9 @@ class AttendanceSyncService
                     'start_time' => $startDate->format('Y-m-d H:i:s'),
                     'end_time' => $endDate->format('Y-m-d H:i:s'),
                     'page' => $page,
-                    'limit' => 100
+                    // L'API ignore `limit` et sert 10 éléments par page ;
+                    // `page_size` est le paramètre qu'elle honore réellement.
+                    'page_size' => self::PAGE_SIZE,
                 ]);
                 
                 if ($response->successful()) {
