@@ -13,6 +13,10 @@ class Setting extends Model
     protected $fillable = [
         'client_id',
         'email',
+        // Copie du jeton d'API biométrique. `access_configs.general_token`
+        // reste la valeur de référence : toute écriture passe par
+        // App\Support\ClientApiToken, qui tient les deux tables alignées.
+        'general_token',
         'email_is_active',
         'email_employees_is_active',
         'sms_is_active',

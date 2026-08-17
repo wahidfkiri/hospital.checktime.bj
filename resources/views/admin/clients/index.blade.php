@@ -283,7 +283,8 @@
 
                     <div class="alert alert-light border mb-0">
                         <i class="bi bi-shield-check me-1"></i>
-                        Un jeton modifié est vérifié auprès du serveur biométrique avant enregistrement.
+                        Un jeton modifié est vérifié auprès du serveur biométrique avant enregistrement,
+                        puis reporté dans les paramètres du client.
                     </div>
                 </div>
 

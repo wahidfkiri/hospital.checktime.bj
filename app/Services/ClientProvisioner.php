@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\AccessConfig;
 use App\Models\Client;
 use App\Models\HonorariumSetting;
 use App\Models\OccupationType;
 use App\Models\Setting;
 use App\Models\StaffProfile;
 use App\Models\User;
+use App\Support\ClientApiToken;
 use App\Support\PasswordGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -88,19 +88,8 @@ class ClientProvisioner
                 'is_active' => true,
             ]);
 
-            // Jeton de l'API biométrique. `login` est unique et `password` non
-            // nul au niveau du schéma: on renseigne des valeurs de repli.
-            if (!empty($data['api_token'])) {
-                // forceFill : `login` et `password` ne figurent pas dans le
-                // $fillable du modèle, alors que le schéma les exige.
-                (new AccessConfig())->forceFill([
-                    'client_id' => $client->id,
-                    'login' => !empty($data['api_login']) ? $data['api_login'] : 'api-' . $client->id,
-                    'password' => $data['api_password'] ?? '',
-                    'general_token' => $data['api_token'],
-                ])->save();
-            }
-
+            // Les reglages doivent exister avant l'ecriture du jeton : c'est la
+            // ligne dans laquelle ClientApiToken en depose la copie.
             Setting::create([
                 'client_id' => $client->id,
                 'email' => $data['email'],
@@ -109,6 +98,17 @@ class ClientProvisioner
                 'sms_is_active' => false,
                 'sms_credit' => 0,
             ]);
+
+            // Jeton de l'API biometrique, ecrit dans `access_configs` et
+            // recopie dans `settings` par le meme appel.
+            if (!empty($data['api_token'])) {
+                ClientApiToken::store(
+                    $client->id,
+                    $data['api_token'],
+                    $data['api_login'] ?? null,
+                    $data['api_password'] ?? null
+                );
+            }
 
             // Règles d'honoraires aux valeurs du cahier des charges.
             HonorariumSetting::forClient($client->id);

@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\HonorariumRun;
 use App\Services\BiometricTokenTester;
 use App\Services\ClientProvisioner;
+use App\Support\ClientApiToken;
 use App\Support\CurrentClient;
 use App\Support\PasswordGenerator;
 use Illuminate\Http\Request;
@@ -305,19 +306,15 @@ class ClientAdminController extends Controller
                 }
 
                 if ($nouveauJeton !== '') {
-                    // `login` et `password` sont exiges par le schema mais
-                    // absents du $fillable du modele : d'ou le forceFill.
-                    $ligne = $acces ?: new AccessConfig();
-                    $ligne->forceFill([
-                        'client_id' => $client->id,
-                        'login' => !empty($validated['api_login'])
-                            ? $validated['api_login']
-                            : ($ligne->login ?: 'api-' . $client->id),
-                        'password' => $validated['api_password'] ?? ($ligne->password ?? ''),
-                        'general_token' => $nouveauJeton,
-                    ])->save();
+                    // Ecrit `access_configs` et sa copie dans `settings`.
+                    ClientApiToken::store(
+                        $client->id,
+                        $nouveauJeton,
+                        $validated['api_login'] ?? null,
+                        $validated['api_password'] ?? null
+                    );
                 } elseif ($acces && !empty($validated['api_login'])) {
-                    $acces->forceFill(['login' => $validated['api_login']])->save();
+                    ClientApiToken::updateLogin($client->id, $validated['api_login']);
                 }
             });
 
