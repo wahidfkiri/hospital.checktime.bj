@@ -276,6 +276,16 @@ class PresencePonctualiteColumns
             'layout' => in_array($options['layout'] ?? null, ['single', 'per_section'], true)
                 ? $options['layout']
                 : 'single',
+            /*
+             * standard   : le rapport d'assiduite seul ;
+             * department : l'edition detaillee, qui ajoute une synthese par
+             *              service et le releve des heures d'arrivee/depart.
+             * Le bouton d'export est unique : c'est le modele qui decide de
+             * l'edition produite.
+             */
+            'edition' => in_array($options['edition'] ?? null, ['standard', 'department'], true)
+                ? $options['edition']
+                : 'standard',
             'show_totals' => (bool) ($options['show_totals'] ?? true),
             'show_signatures' => (bool) ($options['show_signatures'] ?? true),
         ];

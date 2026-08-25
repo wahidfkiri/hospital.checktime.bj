@@ -33,15 +33,7 @@
                                             <input type="hidden" name="template_id" id="pdf_template_id">
                                         </form>
                                         
-                                        <!-- Formulaire pour export PDF par département -->
-                                        <form id="exportPdfByDeptForm" action="{{ route('reports.export-department-pdf') }}" method="POST" style="display: none;">
-                                            @csrf
-                                            <input type="hidden" name="start_date" id="pdf_by_dept_start_date">
-                                            <input type="hidden" name="end_date" id="pdf_by_dept_end_date">
-                                            <input type="hidden" name="emp_code" id="pdf_by_dept_emp_code">
-                                        </form>
-                                        
-                                        <div class="row g-3">
+<div class="row g-3">
                                             <div class="col-md-2">
                                                 <div class="form-group">
                                                     <label for="report_start_date" class="form-label">Date début</label>
@@ -93,7 +85,9 @@
                                                     </label>
                                                     <select class="form-control" id="report_template">
                                                         @foreach($templates as $template)
-                                                            <option value="{{ $template->id }}" @selected($template->is_default)>
+                                                            <option value="{{ $template->id }}"
+                                                                    data-edition="{{ $template->resolvedOptions()['edition'] }}"
+                                                                    @selected($template->is_default)>
                                                                 {{ $template->name }}@if($template->is_default) (par défaut)@endif
                                                             </option>
                                                         @endforeach
@@ -107,10 +101,9 @@
                                                         <button type="button" class="btn btn-primary" id="generate_report">
                                                             <i class="bi bi-file-earmark-text me-1"></i> Générer
                                                         </button>
-                                                        <button type="button" class="btn btn-danger d-none" id="export_pdf">
-                                                            <i class="bi bi-file-pdf me-1"></i> Exporter PDF
-                                                        </button>
-                                                        <button type="button" class="btn btn-danger" id="export_dept_pdf">
+                                                        {{-- Bouton d'export unique : c'est le modèle sélectionné qui
+                                                             décide des colonnes et du type d'édition produit. --}}
+                                                        <button type="button" class="btn btn-danger" id="export_pdf">
                                                             <i class="bi bi-file-pdf me-1"></i> Exporter PDF
                                                         </button>
                                                     </div>
@@ -388,13 +381,9 @@ $(document).ready(function() {
         if (!$('#export_pdf').data('original-text')) {
             $('#export_pdf').data('original-text', $('#export_pdf').html());
         }
-        if (!$('#export_dept_pdf').data('original-text')) {
-            $('#export_dept_pdf').data('original-text', $('#export_dept_pdf').html());
-        }
         
         // Changer le texte du bouton pendant la génération
         $('#export_pdf').prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i> Génération...');
-        $('#export_dept_pdf').prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i> Génération...');
         
         // Afficher l'alerte de chargement PDF
         $('#pdf-loading-alert').removeClass('d-none');
@@ -413,7 +402,6 @@ $(document).ready(function() {
         
         // Restaurer les textes originaux des boutons
         $('#export_pdf').prop('disabled', false).html($('#export_pdf').data('original-text') || '<i class="bi bi-file-pdf me-1"></i> Exporter PDF');
-        $('#export_dept_pdf').prop('disabled', false).html($('#export_dept_pdf').data('original-text') || '<i class="bi bi-file-pdf me-1"></i> Exporter PDF');
         
         $('#pdf-loading-alert').addClass('d-none');
         $('#pdf-progress-container').addClass('d-none');
@@ -443,32 +431,6 @@ $(document).ready(function() {
     }
     
     // Simuler la progression pour le PDF
-    function simulatePdfProgress(callback) {
-        var progress = 0;
-        var steps = [
-            { progress: 10, message: 'Préparation des données...' },
-            { progress: 25, message: 'Récupération des informations...' },
-            { progress: 40, message: 'Analyse des données...' },
-            { progress: 60, message: 'Génération du tableau...' },
-            { progress: 80, message: 'Formatage du document...' },
-            { progress: 95, message: 'Finalisation...' }
-        ];
-        var stepIndex = 0;
-        
-        var interval = setInterval(function() {
-            if (stepIndex < steps.length && progress < steps[stepIndex].progress) {
-                progress = steps[stepIndex].progress;
-                updatePdfProgressBar(progress, steps[stepIndex].message);
-                stepIndex++;
-            } else if (progress < 95) {
-                progress += 2;
-                if (progress > 95) progress = 95;
-                updatePdfProgressBar(Math.floor(progress), 'Génération en cours...');
-            }
-        }, 400);
-        
-        return interval;
-    }
     
     // ========== FONCTIONS UTILITAIRES ==========
     
@@ -761,17 +723,6 @@ $(document).ready(function() {
         return selectedValues;
     }
 
-    // Injecter les départements sélectionnés en champs cachés department_ids[] dans un formulaire
-    function setDepartmentInputs(form, departments) {
-        form.find('input[name="department_ids[]"]').remove();
-        (departments || []).forEach(function(dept) {
-            $('<input>').attr({
-                type: 'hidden',
-                name: 'department_ids[]',
-                value: dept
-            }).appendTo(form);
-        });
-    }
     
     // ========== GÉNÉRATION DU RAPPORT ==========
     
@@ -859,20 +810,35 @@ $(document).ready(function() {
     
     // ========== EXPORT PDF STANDARD ==========
     
+    /*
+     * Export unique. Le modele selectionne decide de tout : les colonnes, la
+     * mise en page, et le type d'edition (rapport seul ou edition detaillee).
+     *
+     * Le telechargement passe par XMLHttpRequest plutot que par form.submit(),
+     * afin de suivre reellement l'avancement : un envoi de formulaire ne
+     * remonte aucune progression, la barre ne pouvait donc etre que simulee.
+     */
+    var ROUTES_EXPORT = {
+        standard: "{{ route('reports.custom.export.pdf') }}",
+        department: "{{ route('reports.export-department-pdf') }}"
+    };
+
     function exportToPdf() {
         if (!validateDatesForExport()) return;
-        
+
         if (isGeneratingPDF) {
             showSweetAlert('info', 'Opération en cours', 'Une génération PDF est déjà en cours. Veuillez patienter.');
             return;
         }
-        
+
         var startDate = $('#report_start_date').val();
         var endDate = $('#report_end_date').val();
         var empCode = $('#report_emp_code').val();
         var empName = $('#report_emp_code option:selected').text();
+        var $modele = $('#report_template option:selected');
         var templateId = $('#report_template').val();
-        var templateName = $('#report_template option:selected').text().trim();
+        var templateName = $modele.text().trim();
+        var edition = $modele.data('edition') || 'standard';
 
         // Le modèle commande les colonnes du PDF : sans lui, l'export n'a pas de forme définie.
         if (!templateId) {
@@ -881,104 +847,148 @@ $(document).ready(function() {
             return;
         }
 
+        var libelleEdition = edition === 'department'
+            ? 'Édition détaillée (synthèse par service + heures de pointage)'
+            : "Rapport d'assiduité";
+
         var message = '<div class="text-start">' +
                      '<p><strong>Confirmer l\'export PDF ?</strong></p>' +
                      '<p><i class="bi bi-calendar me-1"></i> <strong>Période :</strong> ' + startDate + ' au ' + endDate + '</p>' +
                      '<p><i class="bi bi-person me-1"></i> <strong>Employé :</strong> ' + empName + '</p>' +
                      '<p><i class="bi bi-layout-text-window me-1"></i> <strong>Modèle :</strong> ' + templateName + '</p>' +
-                     '<p class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i> Cette opération peut prendre quelques secondes.</p>' +
+                     '<p><i class="bi bi-file-earmark-text me-1"></i> <strong>Édition :</strong> ' + libelleEdition + '</p>' +
                      '</div>';
-        
+
         showSweetAlert('question', 'Exporter en PDF', message, true).then((result) => {
-            if (result.isConfirmed) {
-                showPdfLoading();
-                var progressInterval = simulatePdfProgress();
-                
-                $('#pdf_start_date').val(startDate);
-                $('#pdf_end_date').val(endDate);
-                $('#pdf_emp_code').val(empCode);
-                $('#pdf_template_id').val(templateId);
-                setDepartmentInputs($('#exportPdfForm'), getSelectedDepartments());
-                $('#exportPdfForm').submit();
-                
-                setTimeout(function() {
-                    clearInterval(progressInterval);
-                    updatePdfProgressBar(100, 'PDF généré avec succès !');
-                    setTimeout(function() {
-                        hidePdfLoading();
-                    }, 1000);
-                }, 3000);
-            }
+            if (!result.isConfirmed) return;
+
+            var donnees = new FormData();
+            donnees.append('_token', $('#exportPdfForm input[name="_token"]').val());
+            donnees.append('start_date', startDate);
+            donnees.append('end_date', endDate);
+            donnees.append('emp_code', empCode);
+            donnees.append('template_id', templateId);
+
+            getSelectedDepartments().forEach(function (d) {
+                donnees.append('department_ids[]', d);
+            });
+
+            telechargerPdf(ROUTES_EXPORT[edition] || ROUTES_EXPORT.standard, donnees);
         });
     }
-    
-    // ========== EXPORT PDF DÉPARTEMENT ==========
-    
-    function exportDeptToPdf() {
-        if (!validateDatesForExport()) return;
-        
-        if (isGeneratingPDF) {
-            showSweetAlert('info', 'Opération en cours', 'Une génération PDF est déjà en cours. Veuillez patienter.');
-            return;
+
+    /**
+     * Telecharge le PDF en suivant la progression de 1 a 100 %.
+     *
+     * Deux phases : la generation cote serveur, dont on ne connait pas
+     * l'avancement (la barre progresse alors doucement vers 60 %), puis le
+     * transfert, dont la progression est reelle des lors que la reponse
+     * annonce sa taille.
+     */
+    function telechargerPdf(url, donnees) {
+        showPdfLoading();
+        updatePdfProgressBar(1, 'Envoi de la demande...');
+
+        var avancement = 1;
+        var PALIER_TRANSFERT = 60;
+
+        // Plafond de la progression d'attente. Il reste a 60 % tant qu'aucun
+        // octet n'est arrive ; si le transfert commence sans annoncer sa taille,
+        // il monte a 95 % pour que la barre continue d'avancer.
+        var plafond = PALIER_TRANSFERT;
+        var etape = 'Génération du document sur le serveur...';
+
+        // L'avancee ralentit a l'approche du plafond : jamais bloquee, jamais
+        // faussement terminee.
+        var minuterie = setInterval(function () {
+            if (avancement < plafond) {
+                avancement += Math.max(1, Math.round((plafond - avancement) / 12));
+                updatePdfProgressBar(avancement, etape);
+            }
+        }, 350);
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.responseType = 'blob';
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+        xhr.onprogress = function (e) {
+            etape = 'Téléchargement du document...';
+
+            if (e.lengthComputable && e.total > 0) {
+                // Taille connue : progression reelle sur la tranche 60-99 %.
+                clearInterval(minuterie);
+                avancement = PALIER_TRANSFERT + Math.round((e.loaded / e.total) * 39);
+                updatePdfProgressBar(Math.min(99, avancement), etape);
+                return;
+            }
+
+            // Taille inconnue (reponse en morceaux) : on laisse la minuterie
+            // poursuivre, mais plus haut.
+            plafond = 95;
+        };
+
+        xhr.onload = function () {
+            clearInterval(minuterie);
+
+            if (xhr.status !== 200) {
+                echecExport('Le serveur a répondu ' + xhr.status + '.');
+                return;
+            }
+
+            var type = xhr.getResponseHeader('Content-Type') || '';
+
+            // Une erreur applicative renvoie du HTML, pas un PDF.
+            if (type.indexOf('pdf') === -1) {
+                echecExport("Le serveur n'a pas renvoyé de PDF. Vérifiez les filtres et réessayez.");
+                return;
+            }
+
+            updatePdfProgressBar(100, 'PDF prêt — téléchargement en cours');
+            enregistrerFichier(xhr.response, nomDuFichier(xhr));
+
+            setTimeout(hidePdfLoading, 1200);
+        };
+
+        xhr.onerror = function () {
+            clearInterval(minuterie);
+            echecExport('La connexion au serveur a échoué.');
+        };
+
+        xhr.send(donnees);
+    }
+
+    /** Nom propose par le serveur, sinon un nom de repli. */
+    function nomDuFichier(xhr) {
+        var entete = xhr.getResponseHeader('Content-Disposition') || '';
+        var trouve = /filename[^;=\n]*=(?:UTF-8'')?"?([^";\n]*)"?/i.exec(entete);
+
+        if (trouve && trouve[1]) {
+            return decodeURIComponent(trouve[1].trim());
         }
-        
-        var startDate = $('#report_start_date').val();
-        var endDate = $('#report_end_date').val();
-        
-        var message = '<div class="text-start">' +
-                     '<p><strong>Confirmer l\'export du rapport par département ?</strong></p>' +
-                     '<p><i class="bi bi-calendar me-1"></i> <strong>Période :</strong> ' + startDate + ' au ' + endDate + '</p>' +
-                     '<p class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i> Ce rapport affichera :<br>' +
-                     '- Récapitulatif par département (présence, absence, taux)<br>' +
-                     '- Détail des heures de pointage par employé et par jour</p>' +
-                     '</div>';
-        
-        showSweetAlert('question', 'Exporter le rapport par département', message, true).then((result) => {
-            if (result.isConfirmed) {
-                showPdfLoading();
-                
-                // Progression avec nombres entiers
-                var progress = 0;
-                var progressSteps = [
-                    { progress: 5, message: 'Initialisation...' },
-                    { progress: 15, message: 'Récupération des données de présence...' },
-                    { progress: 30, message: 'Analyse des pointages...' },
-                    { progress: 45, message: 'Regroupement par département...' },
-                    { progress: 60, message: 'Construction du récapitulatif...' },
-                    { progress: 75, message: 'Ajout des heures de pointage...' },
-                    { progress: 90, message: 'Génération du PDF...' },
-                    { progress: 100, message: 'Finalisation...' }
-                ];
-                var stepIndex = 0;
-                
-                var progressInterval = setInterval(function() {
-                    if (stepIndex < progressSteps.length && progress < progressSteps[stepIndex].progress) {
-                        progress = progressSteps[stepIndex].progress;
-                        updatePdfProgressBar(Math.floor(progress), progressSteps[stepIndex].message);
-                        stepIndex++;
-                    } else if (progress < 95) {
-                        progress += 1;
-                        updatePdfProgressBar(Math.floor(progress), 'Génération en cours...');
-                    }
-                }, 500);
-                
-                $('#pdf_by_dept_start_date').val(startDate);
-                $('#pdf_by_dept_end_date').val(endDate);
-                $('#pdf_by_dept_emp_code').val($('#report_emp_code').val());
-                setDepartmentInputs($('#exportPdfByDeptForm'), getSelectedDepartments());
-                $('#exportPdfByDeptForm').submit();
-                
-                setTimeout(function() {
-                    clearInterval(progressInterval);
-                    updatePdfProgressBar(100, 'PDF généré avec succès !');
-                    setTimeout(function() {
-                        hidePdfLoading();
-                    }, 1000);
-                }, 5000);
-            }
-        });
+
+        return 'rapport_presence_ponctualite.pdf';
     }
-    
+
+    function enregistrerFichier(blob, nom) {
+        var url = window.URL.createObjectURL(blob);
+        var lien = document.createElement('a');
+
+        lien.href = url;
+        lien.download = nom;
+        document.body.appendChild(lien);
+        lien.click();
+        document.body.removeChild(lien);
+
+        // Liberer l'objet trop tot annulerait le telechargement.
+        setTimeout(function () { window.URL.revokeObjectURL(url); }, 4000);
+    }
+
+    function echecExport(raison) {
+        hidePdfLoading();
+        showSweetAlert('error', "L'export a échoué", raison);
+    }
+
     // ========== ÉVÉNEMENTS ==========
     
     $('#generate_report').on('click', function() {
@@ -988,11 +998,7 @@ $(document).ready(function() {
     $('#export_pdf').on('click', function() {
         exportToPdf();
     });
-    
-    $('#export_dept_pdf').on('click', function() {
-        exportDeptToPdf();
-    });
-    
+        
     // Génération automatique UNIQUEMENT au chargement de la page
     $(window).on('load', function() {
         setTimeout(function() {

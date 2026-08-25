@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
+{{-- L'enveloppe #main / #main-content decale le contenu de la barre laterale
+     fixe. Sans elle, la page se glisse sous la barre et devient illisible. --}}
+<div id="main" class="layout-navbar navbar-fixed">
+    <x-nav-bar />
+    <div id="main-content">
 <div class="page-heading">
     <div class="page-title">
         <div class="row">
@@ -10,6 +15,17 @@
                     Choisissez les tableaux et les colonnes à faire figurer sur le PDF du
                     rapport d'assiduité et de ponctualité.
                 </p>
+            </div>
+            <div class="col-12 col-md-6 order-md-2 order-first">
+                <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{{ route('home') }}">Tableau de bord</a></li>
+                        <li class="breadcrumb-item">
+                            <a href="{{ route('reports.custom.presence') }}">Assiduité et ponctualité</a>
+                        </li>
+                        <li class="breadcrumb-item active">Modèles d'édition</li>
+                    </ol>
+                </nav>
             </div>
         </div>
     </div>
@@ -63,7 +79,7 @@
                             <h6 class="mb-2">Tableaux et colonnes à afficher</h6>
                             <div class="row g-3">
                                 @foreach($groups as $groupKey => $group)
-                                    <div class="col-md-6">
+                                    <div class="col-12 col-xl-6">
                                         <div class="card border h-100">
                                             <div class="card-header py-2 d-flex align-items-center justify-content-between">
                                                 <div class="form-check mb-0">
@@ -95,6 +111,16 @@
                             {{-- Mise en page --}}
                             <h6 class="mt-4 mb-2">Mise en page</h6>
                             <div class="row g-3 align-items-end">
+                                <div class="col-md-12">
+                                    <label for="opt_edition" class="form-label">Type d'édition</label>
+                                    <select class="form-select" id="opt_edition">
+                                        <option value="standard">Rapport d'assiduité seul</option>
+                                        <option value="department">Édition détaillée — synthèse par service et heures d'arrivée/départ</option>
+                                    </select>
+                                    <small class="text-muted">
+                                        Le bouton « Exporter PDF » produit l'édition choisie ici.
+                                    </small>
+                                </div>
                                 <div class="col-md-4">
                                     <label for="opt_orientation" class="form-label">Orientation</label>
                                     <select class="form-select" id="opt_orientation">
@@ -158,7 +184,12 @@
         </div>
     </section>
 </div>
+    </div>
+</div>
 
+{{-- jQuery n'est pas fourni par layouts.app : chaque page l'inclut elle-même.
+     Sans cette ligne, tout le script ci-dessous meurt sur « $ is not defined ». --}}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(function () {
     const routes = {
@@ -235,7 +266,9 @@ $(function () {
         });
 
         const options = m ? m.options
-            : { orientation: 'landscape', layout: 'single', show_totals: true, show_signatures: true };
+            : { orientation: 'landscape', layout: 'single', edition: 'standard',
+                show_totals: true, show_signatures: true };
+        $('#opt_edition').val(options.edition || 'standard');
         $('#opt_orientation').val(options.orientation);
         $('#opt_layout').val(options.layout || 'single');
         $('#opt_totaux').prop('checked', !!options.show_totals);
@@ -356,6 +389,7 @@ $(function () {
             options: {
                 orientation: $('#opt_orientation').val(),
                 layout: $('#opt_layout').val(),
+                edition: $('#opt_edition').val(),
                 show_totals: $('#opt_totaux').is(':checked') ? 1 : 0,
                 show_signatures: $('#opt_signatures').is(':checked') ? 1 : 0,
             },

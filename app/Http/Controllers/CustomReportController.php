@@ -57,10 +57,12 @@ class CustomReportController extends Controller
         // L'export impose de choisir un modèle : on garantit qu'il en existe un.
         ReportTemplate::ensureDefaultFor($client->id);
 
+        // `options` est necessaire au selecteur : le bouton d'export unique y lit
+        // le type d'edition a produire.
         $templates = ReportTemplate::forClient($client->id)
             ->forReport(PresencePonctualiteColumns::REPORT_KEY)
             ->orderByDesc('is_default')->orderBy('name')
-            ->get(['id', 'name', 'description', 'is_default']);
+            ->get(['id', 'name', 'description', 'is_default', 'options']);
 
         return view('reports.custom-report', compact('employees', 'departments', 'client', 'templates'));
     }
@@ -774,6 +776,14 @@ class CustomReportController extends Controller
             $totals['avg_presence_rate'] = !empty($reportData) ? round(array_sum(array_column($reportData, 'avg_presence_rate')) / count($reportData), 1) : 0;
             $totals['avg_ponctualite_rate'] = !empty($reportData) ? round(array_sum(array_column($reportData, 'avg_ponctualite_rate')) / count($reportData), 1) : 0;
 
+            /*
+             * Le recapitulatif par employe de cette edition porte les memes
+             * colonnes que le rapport standard : il suit donc le meme modele.
+             * Les deux autres tableaux (synthese par departement et detail des
+             * heures) ont une forme propre et restent inchanges.
+             */
+            $template = ReportTemplate::resolveFor($client->id, $request->input('template_id'));
+
             $data = [
                 'start_date'        => $startDate,
                 'end_date'          => $endDate,
@@ -785,6 +795,12 @@ class CustomReportController extends Controller
                 'period_days'       => $workingDays,
                 'days_list'         => $daysList,
                 'signatairePostes'  => $this->getSignatairePostes($client),
+                'columns'           => $template->resolvedColumns(),
+                'catalogue'         => PresencePonctualiteColumns::all(),
+                'options'           => $template->resolvedOptions(),
+                'template_name'     => $template->name,
+                // Lignes ramenees a la forme attendue par le catalogue.
+                'employee_rows'     => $this->departmentEmployeesToCanonical($reportData),
             ];
 
             $pdf = Pdf::loadView('reports.exports.custom-report-pdf-by-dept', $data);
@@ -869,6 +885,57 @@ class CustomReportController extends Controller
             Log::error('Erreur export PDF: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Erreur: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Ramene les employes du rapport par departement a la forme canonique
+     * attendue par PresencePonctualiteColumns.
+     *
+     * Les deux rapports comptent les memes grandeurs mais les rangent
+     * differemment : ici `stats` est imbrique et les observations sont au
+     * pluriel. Sans cette conversion, le catalogue ne lirait que des zeros.
+     *
+     * @param  array  $reportData  donnees groupees par departement
+     * @return array<int, array>
+     */
+    private function departmentEmployeesToCanonical(array $reportData): array
+    {
+        $lignes = [];
+
+        foreach ($reportData as $departement) {
+            foreach ($departement['employees'] ?? [] as $employe) {
+                $stats = $employe['stats'] ?? [];
+                $present = $stats['present'] ?? 0;
+                $absent = $stats['absent'] ?? 0;
+                $ouvres = $present + $absent;
+
+                $lignes[] = [
+                    'employee_code' => $employe['employee_code'] ?? '',
+                    'employee_name' => $employe['employee_name'] ?? '',
+                    'department_name' => $departement['department_name'] ?? 'Non défini',
+                    'presence_data' => [
+                        'present' => $present,
+                        'absent' => $absent,
+                        'rate' => $stats['presence_rate'] ?? 0,
+                        'present_days_display' => $present . '/' . $ouvres,
+                    ],
+                    'ponctualite_data' => [
+                        // « A l'heure » n'est pas stocke : il se deduit des
+                        // presences dont on retire retards et departs anticipes.
+                        'on_time' => max(0, $present - ($stats['late'] ?? 0) - ($stats['early_leave'] ?? 0)),
+                        'late' => $stats['late'] ?? 0,
+                        'early_leave' => $stats['early_leave'] ?? 0,
+                        'half_day' => $stats['half_day'] ?? 0,
+                        'rate' => $stats['ponctualite_rate'] ?? 0,
+                    ],
+                    // `mission` est un compteur ici, non une liste de dates.
+                    'mission_dates' => array_fill(0, (int) ($stats['mission'] ?? 0), []),
+                    'observation' => $employe['observations'] ?? 'Aucune observation',
+                ];
+            }
+        }
+
+        return $lignes;
     }
 
     /**

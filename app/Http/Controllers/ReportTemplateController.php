@@ -242,6 +242,7 @@ class ReportTemplateController extends Controller
             'columns.*' => ['string', Rule::in($connues)],
             'options.orientation' => 'nullable|in:portrait,landscape',
             'options.layout' => 'nullable|in:single,per_section',
+            'options.edition' => 'nullable|in:standard,department',
             'options.show_totals' => 'nullable|boolean',
             'options.show_signatures' => 'nullable|boolean',
         ], [
