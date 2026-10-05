@@ -15,7 +15,7 @@ use Illuminate\Http\Client\RequestException;
 
 class AttendanceSyncService
 {
-    private $apiBaseUrl = 'http://54.37.15.111/iclock/api/transactions/';
+    private $apiBaseUrl = 'http://145.239.74.69:8080/iclock/api/transactions/';
 
     /** Éléments par page demandés à l'API (paramètre `page_size`). */
     private const PAGE_SIZE = 100;
