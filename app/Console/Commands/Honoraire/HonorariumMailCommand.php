@@ -195,7 +195,7 @@ abstract class HonorariumMailCommand extends Command
         ?string $pdf = null,
         ?string $pdfName = null
     ): void {
-        $bodyData['clientName'] = $client->raison_sociale ?: 'CheckTime';
+        $bodyData['clientName'] = $client->raison_sociale ?: 'Presencia';
 
         if ($this->option('dry-run')) {
             $this->line("  [simulation] {$recipient} — {$subject}");
@@ -246,7 +246,7 @@ abstract class HonorariumMailCommand extends Command
         ?string $pdf = null,
         ?string $pdfName = null
     ): void {
-        $bodyData['clientName'] = $client->raison_sociale ?: 'CheckTime';
+        $bodyData['clientName'] = $client->raison_sociale ?: 'Presencia';
 
         Mail::to($recipient)->send(new HonorariumMail($subject, $bodyView, $bodyData, $pdf, $pdfName));
 

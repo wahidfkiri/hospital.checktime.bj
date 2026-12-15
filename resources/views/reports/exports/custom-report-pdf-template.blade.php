@@ -203,7 +203,7 @@
 
     <div class="footer">
         <span class="page-number"></span> |
-        Rapport généré par le logiciel CHECKTIME le {{ $export_date->format('d/m/Y à H:i') }}
+        Rapport généré par le logiciel PRESENCIA le {{ $export_date->format('d/m/Y à H:i') }}
     </div>
 </body>
 </html>

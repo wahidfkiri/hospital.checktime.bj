@@ -8,9 +8,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mon espace — CheckTime</title>
+    <title>Mon espace — Presencia</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="shortcut icon" href="{{ asset('logo.jpeg') }}" type="image/png">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ asset('assets/compiled/css/app.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
@@ -43,7 +45,7 @@
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
             <div style="font-size:12px; text-transform:uppercase; letter-spacing:1px; opacity:.8;">
-                {{ $client?->raison_sociale ?? 'CheckTime' }}
+                {{ $client?->raison_sociale ?? 'Presencia' }}
             </div>
             <div style="font-size:18px; font-weight:bold;">
                 {{ trim($employee->first_name . ' ' . ($employee->last_name ?? '')) }}

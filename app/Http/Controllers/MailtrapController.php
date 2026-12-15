@@ -71,7 +71,7 @@ class MailtrapController extends Controller
         ]);
 
         $client = CurrentClient::get();
-        $clientName = $client?->raison_sociale ?? 'Checktime Hopital';
+        $clientName = $client?->raison_sociale ?? 'Presencia Hopital';
 
         $subject = $validated['subject'] ?? "Test d'envoi — {$clientName}";
 
