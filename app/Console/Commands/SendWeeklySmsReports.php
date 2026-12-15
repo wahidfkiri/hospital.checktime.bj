@@ -294,7 +294,7 @@ class SendWeeklySmsReports extends Command
             ])->withOptions([
                 'verify'  => false,
                 'timeout' => 20,
-            ])->get('http://145.239.74.69:8080/iclock/api/transactions/', [
+            ])->get(rtrim(config('checktime.base_url'),'/').'/iclock/api/transactions/', [
                 'page'        => 1,
                 'limit'       => 100,
                 'terminal_sn' => $device->device_sn,

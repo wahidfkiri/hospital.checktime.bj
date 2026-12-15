@@ -265,7 +265,7 @@ class ReportController extends Controller
                 ])->withOptions([
                     'verify' => false,
                     'timeout' => 30,
-                ])->get('http://145.239.74.69:8080/iclock/api/transactions/', $apiParams);
+                ])->get(rtrim(config('checktime.base_url'),'/').'/iclock/api/transactions/', $apiParams);
                 
                 if (!$response->successful()) {
                     Log::warning("Erreur API device {$device->device_sn}: " . $response->status());

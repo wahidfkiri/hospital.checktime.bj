@@ -15,7 +15,7 @@ use Illuminate\Http\Client\RequestException;
 
 class AttendanceSyncService
 {
-    private $apiBaseUrl = 'http://145.239.74.69:8080/iclock/api/transactions/';
+    private $apiBaseUrl;
 
     /** Éléments par page demandés à l'API (paramètre `page_size`). */
     private const PAGE_SIZE = 100;
@@ -33,6 +33,11 @@ class AttendanceSyncService
     /**
      * Synchroniser les pointages pour tous les clients
      */
+    public function __construct()
+    {
+        $this->apiBaseUrl = rtrim(config('checktime.base_url'), '/') . '/iclock/api/transactions/';
+    }
+
     public function syncAllClients()
     {
         $clients = Client::all();

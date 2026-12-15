@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Http;
 
 class CheckTimeServiceTest
 {
-    private string $baseUrl = "http://145.239.74.69:8080";
+    private string $baseUrl;
     private string $username = "CICA";
     private string $password = "CICA@2025";
 
@@ -14,6 +14,11 @@ class CheckTimeServiceTest
     private ?string $generalToken = null;
 
     // Test api 
+
+    public function __construct()
+    {
+        $this->baseUrl = rtrim(config('checktime.base_url'), '/');
+    }
 
     public function testCredentials(string $login, string $password)
     {
