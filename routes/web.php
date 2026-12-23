@@ -84,7 +84,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware(['web', 'auth'])
     ->name('logout');
 
-Route::middleware(['auth','web', 'role:super-admin|client','client.active'])->group(function () {
+Route::middleware(['auth','web', 'role:super-admin|client|client-user','client.active'])->group(function () {
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/dashboard/stats', [DashboardController::class, 'getStatsJson'])->name('super-admin.stats');
     Route::get('/client/{client}/details', [DashboardController::class, 'getClientDetails'])->name('client.details');
@@ -99,7 +99,7 @@ Route::get('/api/weekly-stats', [DashboardController::class, 'getWeeklyStats'])-
   
 
 
-Route::prefix('devices')->name('devices.')->group(function () {
+Route::prefix('devices')->name('devices.')->middleware('permission:menu.devices')->group(function () {
     Route::get('/', [DeviceController::class, 'index'])->name('index');
     Route::get('/local', [DeviceController::class, 'getLocalDevices'])->name('local');
     Route::post('/sync', [DeviceController::class, 'sync'])->name('sync');
@@ -108,7 +108,7 @@ Route::prefix('devices')->name('devices.')->group(function () {
     Route::post('/reset', [DeviceController::class, 'resetAndSync'])->name('reset');   
 });
 
-Route::prefix('leaves')->name('leaves.')->group(function () {
+Route::prefix('leaves')->name('leaves.')->middleware('permission:menu.leaves')->group(function () {
     Route::get('/', [LeaveController::class, 'index'])->name('index');
     Route::post('/', [LeaveController::class, 'store'])->name('store');
     Route::put('/{id}', [LeaveController::class, 'update'])->name('update');
@@ -119,7 +119,7 @@ Route::prefix('leaves')->name('leaves.')->group(function () {
 });
 
 // Jours fériés (scopés client) — gestion CRUD
-Route::prefix('holidays')->name('holidays.')->group(function () {
+Route::prefix('holidays')->name('holidays.')->middleware('permission:menu.holidays')->group(function () {
     Route::get('/', [HolidayController::class, 'index'])->name('index');
     Route::get('/datatable', [HolidayController::class, 'datatable'])->name('datatable');
     Route::post('/', [HolidayController::class, 'store'])->name('store');
@@ -144,7 +144,7 @@ Route::prefix('users')->name('users.')->middleware('permission:menu.users')->gro
    
 
 // Horaires rotatifs
-Route::prefix('rotations')->name('rotations.')->group(function () {
+Route::prefix('rotations')->name('rotations.')->middleware('permission:menu.employee-schedules')->group(function () {
     Route::get('/', [ScheduleRotationController::class, 'index'])->name('index');
     Route::post('/', [ScheduleRotationController::class, 'store'])->name('store');
     Route::put('/{scheduleRotation}', [ScheduleRotationController::class, 'update'])->name('update');
@@ -155,7 +155,7 @@ Route::prefix('rotations')->name('rotations.')->group(function () {
 
 
 // Gestion des autorisations (Absences/Retards/Congés)
-Route::prefix('authorizations')->name('authorizations.')->group(function () {
+Route::prefix('authorizations')->name('authorizations.')->middleware('permission:menu.employee-permissions')->group(function () {
     // Absences
     Route::prefix('absences')->name('absences.')->group(function () {
         // [désactivé — AbsenceController inexistant] Route::get('/', [AbsenceController::class, 'index'])->name('index');
@@ -194,7 +194,7 @@ Route::prefix('authorizations')->name('authorizations.')->group(function () {
 });
 
 // Gestion des présences
-Route::prefix('daily-attendance')->group(function () {
+Route::prefix('daily-attendance')->middleware('permission:menu.daily-attendance')->group(function () {
     Route::get('/', [DailyAttendanceController::class, 'index'])->name('daily-attendance.index');
     Route::get('/data', [DailyAttendanceController::class, 'getData'])->name('daily-attendance.data');
     Route::post('/sync', [DailyAttendanceController::class, 'sync'])->name('daily-attendance.sync');
@@ -207,7 +207,7 @@ Route::prefix('daily-attendance')->group(function () {
 });
 
 // Rapports
-Route::prefix('reports')->name('reports.')->group(function () {
+Route::prefix('reports')->name('reports.')->middleware('permission:menu.reports')->group(function () {
     Route::get('/absences-delays', [ReportController::class, 'absencesDelays'])->name('absences-delays');
     Route::get('/attendances', [ReportController::class, 'absencesDelays'])->name('attendance');
     Route::get('/custom', [ReportController::class, 'custom'])->name('custom');
@@ -236,7 +236,7 @@ Route::prefix('reports')->name('reports.')->group(function () {
 
 
 // Paramètres
-Route::prefix('settings')->group(function () {
+Route::prefix('settings')->middleware('permission:menu.settings')->group(function () {
     Route::get('/', [SettingsController::class, 'index'])->name('settings.index');
     Route::post('/update', [SettingsController::class, 'update'])->name('settings.update');
 
@@ -267,14 +267,15 @@ Route::prefix('settings')->group(function () {
     });
 });
 // Routes pour le rapport personnalisé
-Route::get('/rapport/presence-ponctualite', [CustomReportController::class, 'presencePonctualite'])->name('reports.custom.presence');
-Route::post('/rapport/presence-ponctualite/generate', [CustomReportController::class, 'generateCustomReport'])->name('reports.custom.generate');
+Route::get('/rapport/presence-ponctualite', [CustomReportController::class, 'presencePonctualite'])->middleware('permission:menu.reports')->name('reports.custom.presence');
+Route::post('/rapport/presence-ponctualite/generate', [CustomReportController::class, 'generateCustomReport'])->middleware('permission:menu.reports')->name('reports.custom.generate');
 Route::post('/rapport/presence-ponctualite/export-pdf', [CustomReportController::class, 'exportCustomPdf'])->name('reports.custom.export.pdf');
-Route::post('/rapport/presence-ponctualite/export-dept-pdf', [CustomReportController::class, 'exportCustomPdfByDept'])->name('reports.export-department-pdf');
+Route::post('/rapport/presence-ponctualite/export-dept-pdf', [CustomReportController::class, 'exportCustomPdfByDept'])->middleware('permission:menu.reports')->name('reports.export-department-pdf');
 
 // Tableau de Suivi de la Ponctualite - grille employes x jours ouvres
 Route::prefix('rapport/suivi-ponctualite')
     ->name('reports.suivi-ponctualite.')
+    ->middleware('permission:menu.reports')
     ->group(function () {
         Route::get('/', [CustomReportController::class, 'suiviPonctualite'])->name('index');
         Route::get('/generate', [CustomReportController::class, 'generateSuiviPonctualite'])->name('generate');
@@ -284,13 +285,13 @@ Route::prefix('rapport/suivi-ponctualite')
 
 
 // Accès du personnel au portail (créés par l'administrateur du client)
-Route::prefix('employees/{id}/account')->name('employees.account.')->group(function () {
+Route::prefix('employees/{id}/account')->name('employees.account.')->middleware('permission:menu.users')->group(function () {
     Route::post('/', [EmployeeAccountController::class, 'store'])->name('store');
     Route::delete('/', [EmployeeAccountController::class, 'destroy'])->name('destroy');
     Route::post('/reset-password', [EmployeeAccountController::class, 'resetPassword'])->name('reset');
 });
 
-Route::prefix('missions')->name('missions.')->group(function () {
+Route::prefix('missions')->name('missions.')->middleware('permission:menu.missions')->group(function () {
     Route::get('/', [MissionController::class, 'index'])->name('index');
     Route::post('/', [MissionController::class, 'store'])->name('store');
     Route::get('/generate-reference', [MissionController::class, 'generateReference'])->name('generate-reference');

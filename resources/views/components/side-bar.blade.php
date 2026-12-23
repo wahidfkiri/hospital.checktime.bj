@@ -42,6 +42,7 @@
           </a>
         </li>
 
+        @canany(['menu.employees','menu.departments','menu.areas'])
         <!-- Gestion des Employés -->
         <li class="sidebar-item has-sub @if(request()->routeIs('employees.*') || request()->routeIs('departments.*') || request()->routeIs('areas.*')) active @endif">
           <a href="#" class="sidebar-link">
@@ -70,6 +71,7 @@
           </ul>
         </li>
 
+        @endcanany
         <!-- Référentiels des honoraires -->
         @can('honoraire.referentiels.view')
         <li class="sidebar-item has-sub @if(request()->routeIs('honoraires.banks.*') || request()->routeIs('honoraires.specialities.*') || request()->routeIs('honoraires.staff-profiles.*') || request()->routeIs('honoraires.occupation-types.*') || request()->routeIs('honoraires.rates.*') || request()->routeIs('honoraires.positions.*')) active @endif">
@@ -154,6 +156,7 @@
         </li>
         @endcanany
 
+        @canany(['menu.work-hours','menu.employee-schedules','menu.schedules'])
         <!-- Gestion des Plannings -->
 <li class="sidebar-item has-sub @if(request()->routeIs('schedules.*') || request()->routeIs('work-hours.*') || request()->routeIs('employee-schedules.*')) active @endif">
     <a href="#" class="sidebar-link">
@@ -194,6 +197,8 @@
     </ul>
 </li>
 
+        @endcanany
+        @canany(['menu.employee-permissions','menu.missions','menu.leaves'])
         <!-- Gestion des autorisations -->
         <li class="sidebar-item has-sub @if(request()->routeIs('authorizations.*') || request()->routeIs('absences.*') || request()->routeIs('delays.*') || request()->routeIs('leaves.*')) active @endif">
           <a href="#" class="sidebar-link">
@@ -202,12 +207,12 @@
           </a>
           <ul class="submenu @if(request()->routeIs('authorizations.*') || request()->routeIs('absences.*') || request()->routeIs('delays.*') || request()->routeIs('leaves.*')) active @endif">
             <!-- Absences -->
-            <!-- <li class="submenu-item @if(request()->routeIs('absences.*')) active @endif">
+            {{-- <li class="submenu-item @if(request()->routeIs('absences.*')) active @endif">
               <a href="{{route('authorizations.absences.index')}}">
                 <i class="bi bi-person-x-fill"></i>
                 <span>Absences</span>
               </a>
-            </li> -->
+            </li> --}}
             <li class="submenu-item @if(request()->routeIs('permissions.*')) active @endif">
               <a href="{{route('authorizations.employee-permissions.index')}}">
                 <i class="bi bi-check-circle-fill"></i>
@@ -247,6 +252,8 @@
         </li>
 
        
+        @endcanany
+        @can('menu.holidays')
         <!-- Jours fériés -->
         <li class="sidebar-item @if(request()->routeIs('holidays.*')) active @endif">
           <a href="{{ route('holidays.index') }}" class="sidebar-link">
@@ -255,6 +262,7 @@
           </a>
         </li>
 
+        @endcan
         @can('menu.users')
         <!-- Utilisateurs -->
         <li class="sidebar-item @if(request()->routeIs('users.*')) active @endif">
@@ -265,7 +273,8 @@
         </li>
         @endcan
 
-       <!-- Gestion des Présences avec sous-menu -->
+       @can('menu.daily-attendance')
+        <!-- Gestion des Présences avec sous-menu -->
 <li class="sidebar-item has-sub @if(request()->routeIs('admin.daily-attendance.*')) active @endif">
     <a href="#" class="sidebar-link">
         <i class="bi bi-clock-history"></i>
@@ -306,6 +315,8 @@
     </ul>
 </li>
 
+        @endcan
+        @can('menu.reports')
         <!-- Rapports des Présences -->
         <li class="sidebar-item has-sub @if(request()->routeIs('reports.*')) active @endif">
           <a href="#" class="sidebar-link">
@@ -346,6 +357,8 @@
           </ul>
         </li>
 
+        @endcan
+        @can('menu.devices')
         <!-- Appareils (existant) -->
         <li class="sidebar-item @if(request()->routeIs('devices.*')) active @endif">
           <a href="{{route('devices.index')}}" class="sidebar-link">
@@ -354,6 +367,8 @@
           </a>
         </li>
         
+        @endcan
+        @can('menu.settings')
         <li class="sidebar-item @if(request()->routeIs('settings.*')) active @endif">
           <a href="{{route('settings.index')}}" class="sidebar-link">
             <i class="bi bi-gear"></i>
@@ -361,6 +376,7 @@
           </a>
         </li>
 
+        @endcan
       </ul>
     </div>
   </div>
