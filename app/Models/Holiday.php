@@ -58,4 +58,22 @@ class Holiday extends Model
                     })
                     ->exists();
     }
+
+    /**
+     * Jour férié chômé (non travaillé) pour le client courant à cette date.
+     * Requis par SuiviPonctualiteReport pour exclure ces jours de la grille.
+     */
+    public static function isNonWorkingHoliday($date, ?int $clientId = null): bool
+    {
+        $clientId = $clientId ?? \App\Support\CurrentClient::id();
+        if (!$clientId) {
+            return false;
+        }
+
+        return static::where('client_id', $clientId)
+            ->where('is_working_day', false)
+            ->forDate($date)
+            ->exists();
+    }
+
 }
