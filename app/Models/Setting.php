@@ -52,17 +52,12 @@ class Setting extends Model
     }
 
     /**
-     * Tolérance de retard (minutes) configurée via le réglage
-     * « late_tolerance_minutes ». 0 par défaut si absent.
+     * Tolérance de retard (minutes) appliquée par les rapports. Aucun réglage
+     * n'existe pour l'instant (la table settings n'est pas en clé/valeur).
      */
     public static function lateToleranceMinutes(): int
     {
-        try {
-            $value = static::where('key', 'late_tolerance_minutes')->value('value');
-            return max(0, (int) $value);
-        } catch (\Throwable $e) {
-            return 0;
-        }
+        return 0;
     }
 
 }

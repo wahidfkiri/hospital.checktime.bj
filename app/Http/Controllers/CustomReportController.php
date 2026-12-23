@@ -1141,7 +1141,14 @@ class CustomReportController extends Controller
      */
     public function suiviPonctualite(Request $request)
     {
-        $employees = Employee::reportable()->whereNotNull('emp_code')
+        $client = CurrentClient::get();
+
+        if (!$client) {
+            return redirect()->route('home')->with('error', 'Client non trouvé.');
+        }
+
+        $employees = Employee::reportable()->where('client_id', $client->id)
+            ->whereNotNull('emp_code')
             ->where('emp_code', '!=', '')
             ->orderBy('emp_code')
             ->get()
@@ -1151,7 +1158,7 @@ class CustomReportController extends Controller
             ]);
 
         // dept_name est chiffré en base : liste distincte construite côté PHP.
-        $departments = Employee::reportable()->get()
+        $departments = Employee::reportable()->where('client_id', $client->id)->get()
             ->pluck('dept_name')
             ->map(fn ($name) => trim((string) $name))
             ->filter(fn ($name) => $name !== '')
@@ -1168,6 +1175,12 @@ class CustomReportController extends Controller
     public function generateSuiviPonctualite(Request $request)
     {
         try {
+            $client = CurrentClient::get();
+
+            if (!$client) {
+                return response()->json(['error' => 'Client non trouvé'], 404);
+            }
+
             $validated = $this->validateSuiviPeriode($request);
 
             if (isset($validated['error'])) {
@@ -1176,7 +1189,7 @@ class CustomReportController extends Controller
 
             return response()->json([
                 'success' => true,
-                'data'    => $this->buildSuiviPonctualiteData(
+                'data'    => (new SuiviPonctualiteReport($client))->build(
                     $validated['start_date'],
                     $validated['end_date'],
                     $validated['emp_code'],
@@ -1194,20 +1207,27 @@ class CustomReportController extends Controller
      */
     public function exportSuiviPonctualitePdf(Request $request)
     {
+        $client = CurrentClient::get();
+
+        if (!$client) {
+            return redirect()->back()->with('error', 'Client non trouvé.');
+        }
+
         $validated = $this->validateSuiviPeriode($request);
 
         if (isset($validated['error'])) {
             return redirect()->back()->with('error', $validated['error']);
         }
 
-        $data = $this->buildSuiviPonctualiteData(
+        $suivi = new SuiviPonctualiteReport($client);
+        $data = $suivi->build(
             $validated['start_date'],
             $validated['end_date'],
             $validated['emp_code'],
             $validated['department_ids']
         );
 
-        $pdf = (new SuiviPonctualiteReport())->pdf($data);
+        $pdf = $suivi->pdf($data);
 
         return $pdf->download('suivi_ponctualite_' . Carbon::now()->format('Y-m-d_H-i-s') . '.pdf');
     }
@@ -1217,20 +1237,27 @@ class CustomReportController extends Controller
      */
     public function exportSuiviPonctualiteExcel(Request $request)
     {
+        $client = CurrentClient::get();
+
+        if (!$client) {
+            return redirect()->back()->with('error', 'Client non trouvé.');
+        }
+
         $validated = $this->validateSuiviPeriode($request);
 
         if (isset($validated['error'])) {
             return redirect()->back()->with('error', $validated['error']);
         }
 
-        $report = $this->buildSuiviPonctualiteData(
+        $suivi = new SuiviPonctualiteReport($client);
+        $report = $suivi->build(
             $validated['start_date'],
             $validated['end_date'],
             $validated['emp_code'],
             $validated['department_ids']
         );
 
-        return (new SuiviPonctualiteReport())->excelDownload(
+        return $suivi->excelDownload(
             $report,
             'suivi_ponctualite_' . Carbon::now()->format('Y-m-d_H-i-s') . '.xlsx'
         );
@@ -1272,14 +1299,6 @@ class CustomReportController extends Controller
             'emp_code'       => $request->input('emp_code', 'all'),
             'department_ids' => $departmentIds,
         ];
-    }
-
-    /**
-     * Grille du Tableau de Suivi de la Ponctualité (délègue à SuiviPonctualiteReport).
-     */
-    private function buildSuiviPonctualiteData($startDate, $endDate, $empCode, $departmentIds): array
-    {
-        return (new SuiviPonctualiteReport())->build($startDate, $endDate, $empCode, $departmentIds);
     }
 
 }
