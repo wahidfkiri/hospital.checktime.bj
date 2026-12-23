@@ -12,6 +12,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\HolidayController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkHourController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\AbsenceController;
@@ -125,6 +126,15 @@ Route::prefix('holidays')->name('holidays.')->group(function () {
     Route::get('/{id}/edit', [HolidayController::class, 'edit'])->name('edit');
     Route::put('/{id}', [HolidayController::class, 'update'])->name('update');
     Route::delete('/{id}', [HolidayController::class, 'destroy'])->name('destroy');
+});
+
+// Utilisateurs (sous-comptes) du client — accès fin par permission
+Route::prefix('users')->name('users.')->middleware('permission:menu.users')->group(function () {
+    Route::get('/', [UserController::class, 'index'])->name('index');
+    Route::post('/', [UserController::class, 'store'])->name('store');
+    Route::get('/{id}', [UserController::class, 'show'])->name('show');
+    Route::put('/{id}', [UserController::class, 'update'])->name('update');
+    Route::delete('/{id}', [UserController::class, 'destroy'])->name('destroy');
 });
 
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile');
