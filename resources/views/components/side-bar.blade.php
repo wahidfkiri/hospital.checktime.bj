@@ -247,6 +247,14 @@
         </li>
 
        
+        <!-- Jours fériés -->
+        <li class="sidebar-item @if(request()->routeIs('holidays.*')) active @endif">
+          <a href="{{ route('holidays.index') }}" class="sidebar-link">
+            <i class="bi bi-calendar-event"></i>
+            <span>Jours fériés</span>
+          </a>
+        </li>
+
        <!-- Gestion des Présences avec sous-menu -->
 <li class="sidebar-item has-sub @if(request()->routeIs('admin.daily-attendance.*')) active @endif">
     <a href="#" class="sidebar-link">

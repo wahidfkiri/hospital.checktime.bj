@@ -11,6 +11,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\LeaveController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\WorkHourController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\AbsenceController;
@@ -116,6 +117,16 @@ Route::prefix('leaves')->name('leaves.')->group(function () {
     Route::put('/{id}/status', [LeaveController::class, 'updateStatus'])->name('status');
 });
 
+// Jours fériés (scopés client) — gestion CRUD
+Route::prefix('holidays')->name('holidays.')->group(function () {
+    Route::get('/', [HolidayController::class, 'index'])->name('index');
+    Route::get('/datatable', [HolidayController::class, 'datatable'])->name('datatable');
+    Route::post('/', [HolidayController::class, 'store'])->name('store');
+    Route::get('/{id}/edit', [HolidayController::class, 'edit'])->name('edit');
+    Route::put('/{id}', [HolidayController::class, 'update'])->name('update');
+    Route::delete('/{id}', [HolidayController::class, 'destroy'])->name('destroy');
+});
+
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile');
     Route::put('/profile/update', [ProfileController::class, 'update'])->name('profile.update');
 
@@ -137,12 +148,12 @@ Route::prefix('rotations')->name('rotations.')->group(function () {
 Route::prefix('authorizations')->name('authorizations.')->group(function () {
     // Absences
     Route::prefix('absences')->name('absences.')->group(function () {
-        Route::get('/', [AbsenceController::class, 'index'])->name('index');
-        Route::post('/', [AbsenceController::class, 'store'])->name('store');
-        Route::put('/{absence}', [AbsenceController::class, 'update'])->name('update');
-        Route::delete('/{absence}', [AbsenceController::class, 'destroy'])->name('destroy');
-        Route::post('/{absence}/approve', [AbsenceController::class, 'approve'])->name('approve');
-        Route::post('/{absence}/reject', [AbsenceController::class, 'reject'])->name('reject');
+        // [désactivé — AbsenceController inexistant] Route::get('/', [AbsenceController::class, 'index'])->name('index');
+        // [désactivé — AbsenceController inexistant] Route::post('/', [AbsenceController::class, 'store'])->name('store');
+        // [désactivé — AbsenceController inexistant] Route::put('/{absence}', [AbsenceController::class, 'update'])->name('update');
+        // [désactivé — AbsenceController inexistant] Route::delete('/{absence}', [AbsenceController::class, 'destroy'])->name('destroy');
+        // [désactivé — AbsenceController inexistant] Route::post('/{absence}/approve', [AbsenceController::class, 'approve'])->name('approve');
+        // [désactivé — AbsenceController inexistant] Route::post('/{absence}/reject', [AbsenceController::class, 'reject'])->name('reject');
     });
     
     // Retards
