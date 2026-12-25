@@ -1,0 +1,9 @@
+/* Couleurs de l'app Presencia Hôpital (voir pwa.css). */
+:root {
+    --app-brand: #0c727d;
+    --app-brand-dark: #033e4a;
+    --app-brand-hover: #0f8693;
+}
+html[data-bs-theme="dark"] {
+    --app-accent: #7cd0da;
+}

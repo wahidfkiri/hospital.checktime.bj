@@ -7,12 +7,11 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Mon espace — Presencia</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ asset('assets/compiled/css/app.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
@@ -38,8 +37,10 @@
 
         .invalid-feedback { display: block; }
     </style>
+    <x-pwa-head />
 </head>
 <body>
+<x-pwa-splash />
 
 <div class="espace-header">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -65,7 +66,7 @@
     </div>
 </div>
 
-<div class="container py-4">
+<div class="container py-4 app-content">
     <ul class="nav espace-nav mb-4 gap-1">
         @foreach([
             'espace.dashboard' => ['Accueil', 'bi-house'],
@@ -91,6 +92,7 @@
 
     @yield('content')
 </div>
+<x-mobile-nav />
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="{{ asset('assets/compiled/js/app.js') }}"></script>

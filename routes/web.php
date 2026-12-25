@@ -65,8 +65,10 @@ Route::get('/checktime/transactions', [CheckTimeController::class, 'getTransacti
 
 Auth::routes();
 
+// Point d'entrée après connexion et à l'ouverture de l'application mobile :
+// le personnel n'a pas accès au tableau de bord, il est dirigé vers son espace.
 Route::get('/home', function() { 
-    return redirect()->route('dashboard');
+    return redirect()->route(auth()->user()?->hasRole('employee') ? 'espace.dashboard' : 'dashboard');
 })->name('home');
 
 Route::middleware('guest')->group(function () {
